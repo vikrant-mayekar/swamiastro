@@ -600,4 +600,50 @@ class SwamiAstroApiTest extends TestCase
             ])
             ->assertCreated();
     }
+
+    public function test_production_security_hardening(): void
+    {
+        $this->seed();
+
+        // 1. Public health includes database probe
+        $this->getJson('/api/v1/health')
+            ->assertOk()
+            ->assertJsonPath('database', 'connected');
+
+        // 2. Public registration cannot hijack an existing Admin or Customer mobile number
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Attacker',
+            'phone' => '9000000001',
+            'email' => 'attacker@example.com',
+            'password' => 'hijack123',
+        ])->assertStatus(422);
+
+        // 3. When demo OTP is disabled (production mode), demo_otp is redacted and '1234' fails
+        config(['swami.demo_otp_enabled' => false]);
+        $otpRes = $this->postJson('/api/v1/auth/send-otp', ['phone' => '9876543210'])
+            ->assertOk()
+            ->assertJsonMissingPath('demo_otp');
+        $this->assertArrayNotHasKey('demo_otp', $otpRes->json());
+
+        $this->postJson('/api/v1/auth/verify-otp', [
+            'phone' => '9876543210',
+            'otp' => '1234',
+        ])->assertStatus(422);
+
+        // Restore demo OTP mode and verify suspended user is blocked by auth middleware
+        config(['swami.demo_otp_enabled' => true]);
+        $cust = \App\Models\User::where('phone', '9876543210')->firstOrFail();
+        $token = $this->postJson('/api/v1/auth/login', [
+            'phone' => '9876543210',
+            'password' => 'password123',
+        ])->assertOk()->json('token');
+
+        $cust->update(['is_suspended' => true]);
+
+        app('auth')->forgetGuards();
+        $this->withToken($token)
+            ->getJson('/api/v1/home')
+            ->assertStatus(403)
+            ->assertJsonPath('code', 'ACCOUNT_SUSPENDED');
+    }
 }

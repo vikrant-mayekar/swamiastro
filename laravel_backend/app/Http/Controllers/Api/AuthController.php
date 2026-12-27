@@ -8,7 +8,9 @@ use App\Models\User;
 use App\Services\VedicAstroService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 
 class AuthController extends Controller
 {
@@ -18,12 +20,28 @@ class AuthController extends Controller
             'phone' => ['required', 'string', 'min:10', 'max:20'],
         ]);
 
-        return response()->json([
+        $cleanPhone = $this->normalizePhone($data['phone']);
+        $demoEnabled = (bool) config('swami.demo_otp_enabled');
+        $otp = $demoEnabled
+            ? (string) config('swami.demo_otp_code', '1234')
+            : str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+
+        Cache::put(
+            "otp:customer:{$cleanPhone}",
+            hash('sha256', $otp),
+            now()->addMinutes((int) config('swami.otp_ttl_minutes', 5))
+        );
+
+        if (!$demoEnabled) {
+            Log::info('Production customer OTP dispatched', ['phone_tail' => substr($cleanPhone, -4)]);
+        }
+
+        return response()->json(array_filter([
             'success' => true,
             'message' => 'OTP sent successfully',
             'phone' => $data['phone'],
-            'demo_otp' => '1234',
-        ]);
+            'demo_otp' => $demoEnabled ? $otp : null,
+        ], fn ($v) => $v !== null));
     }
 
     public function verifyOtp(Request $request): JsonResponse
@@ -33,17 +51,22 @@ class AuthController extends Controller
             'otp' => ['required', 'string', 'size:4'],
         ]);
 
-        if ($data['otp'] !== '1234') {
+        $cleanPhone = $this->normalizePhone($data['phone']);
+        $cachedHash = Cache::get("otp:customer:{$cleanPhone}");
+        $demoEnabled = (bool) config('swami.demo_otp_enabled');
+        $demoMatches = $demoEnabled && $data['otp'] === (string) config('swami.demo_otp_code', '1234');
+        $cacheMatches = is_string($cachedHash) && hash_equals($cachedHash, hash('sha256', $data['otp']));
+
+        if (!$cacheMatches && !$demoMatches) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid OTP entered. Use 1234 for demo verification.',
+                'message' => $demoEnabled
+                    ? 'Invalid OTP entered. Use 1234 for demo verification.'
+                    : 'Invalid or expired OTP entered.',
             ], 422);
         }
 
-        $cleanPhone = preg_replace('/\D/', '', $data['phone']);
-        if (strlen($cleanPhone) > 10) {
-            $cleanPhone = substr($cleanPhone, -10);
-        }
+        Cache::forget("otp:customer:{$cleanPhone}");
 
         $user = User::where('phone', $cleanPhone)->first();
         $isNew = false;
@@ -51,12 +74,21 @@ class AuthController extends Controller
         if (!$user) {
             $isNew = true;
             $user = User::create([
+                'role' => 'customer',
                 'name' => 'Seeker '.substr($cleanPhone, -4),
                 'phone' => $cleanPhone,
                 'email' => "seeker{$cleanPhone}@swamiastro.in",
-                'password' => Hash::make('password123'),
-                'wallet_balance' => 450,
+                'password' => Hash::make(bin2hex(random_bytes(12))),
+                'wallet_balance' => (int) config('swami.signup_wallet_bonus', 0),
             ]);
+        }
+
+        if ($user->is_suspended) {
+            return response()->json([
+                'success' => false,
+                'code' => 'ACCOUNT_SUSPENDED',
+                'message' => 'Your account has been suspended. Contact Swami Astro support.',
+            ], 403);
         }
 
         $token = $user->createToken('swami-astro-mobile')->plainTextToken;
@@ -76,7 +108,7 @@ class AuthController extends Controller
             'password' => ['required', 'string'],
         ]);
 
-        $cleanPhone = substr(preg_replace('/\D/', '', $data['phone']), -10);
+        $cleanPhone = $this->normalizePhone($data['phone']);
         $user = User::where('phone', $cleanPhone)->first();
 
         if (!$user || !Hash::check($data['password'], $user->password)) {
@@ -84,6 +116,14 @@ class AuthController extends Controller
                 'success' => false,
                 'message' => 'Invalid mobile number or password.',
             ], 401);
+        }
+
+        if ($user->is_suspended) {
+            return response()->json([
+                'success' => false,
+                'code' => 'ACCOUNT_SUSPENDED',
+                'message' => 'Your account has been suspended. Contact Swami Astro support.',
+            ], 403);
         }
 
         $token = $user->createToken('swami-astro-mobile')->plainTextToken;
@@ -101,7 +141,7 @@ class AuthController extends Controller
             'name' => ['required', 'string', 'max:120'],
             'phone' => ['required', 'string', 'min:10', 'max:20'],
             'email' => ['nullable', 'email', 'max:150'],
-            'password' => ['nullable', 'string', 'min:4'],
+            'password' => ['nullable', 'string', 'min:6'],
             'gender' => ['nullable', 'string', 'in:Male,Female,Other'],
             'dob' => ['nullable', 'string', 'max:30'],
             'tob' => ['nullable', 'string', 'max:20'],
@@ -109,23 +149,36 @@ class AuthController extends Controller
             'rashi_id' => ['nullable', 'string', 'max:30'],
         ]);
 
-        $cleanPhone = substr(preg_replace('/\D/', '', $data['phone']), -10);
+        $cleanPhone = $this->normalizePhone($data['phone']);
         $email = $data['email'] ?? "seeker{$cleanPhone}@swamiastro.in";
 
-        $user = User::updateOrCreate(
-            ['phone' => $cleanPhone],
-            [
-                'name' => $data['name'],
-                'email' => $email,
-                'password' => Hash::make($data['password'] ?? 'password123'),
-                'gender' => $data['gender'] ?? 'Male',
-                'dob' => $data['dob'] ?? '14 Aug 1996',
-                'tob' => $data['tob'] ?? '07:45 AM',
-                'pob' => $data['pob'] ?? 'Jaipur, Rajasthan',
-                'rashi_id' => $data['rashi_id'] ?? 'leo',
-                'wallet_balance' => 450,
-            ]
-        );
+        if (User::where('phone', $cleanPhone)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Mobile number is already registered. Please log in instead.',
+            ], 422);
+        }
+
+        if (User::where('email', $email)->exists()) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Email address is already registered. Please log in instead.',
+            ], 422);
+        }
+
+        $user = User::create([
+            'role' => 'customer',
+            'name' => $data['name'],
+            'phone' => $cleanPhone,
+            'email' => $email,
+            'password' => Hash::make($data['password'] ?? bin2hex(random_bytes(12))),
+            'gender' => $data['gender'] ?? 'Male',
+            'dob' => $data['dob'] ?? '14 Aug 1996',
+            'tob' => $data['tob'] ?? '07:45 AM',
+            'pob' => $data['pob'] ?? 'Jaipur, Rajasthan',
+            'rashi_id' => $data['rashi_id'] ?? 'leo',
+            'wallet_balance' => (int) config('swami.signup_wallet_bonus', 0),
+        ]);
 
         if ($user->kundlis()->count() === 0) {
             $chart = VedicAstroService::buildKundliChart($user->name, $user->dob, $user->tob);
@@ -167,5 +220,12 @@ class AuthController extends Controller
             'success' => true,
             'message' => 'Signed out safely',
         ]);
+    }
+
+    private function normalizePhone(string $phone): string
+    {
+        $digits = preg_replace('/\D/', '', $phone) ?? '';
+
+        return strlen($digits) > 10 ? substr($digits, -10) : $digits;
     }
 }

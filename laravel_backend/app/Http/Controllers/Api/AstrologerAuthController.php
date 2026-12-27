@@ -7,8 +7,10 @@ use App\Models\Astrologer;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
@@ -20,12 +22,28 @@ class AstrologerAuthController extends Controller
             'phone' => ['required', 'string', 'min:10', 'max:20'],
         ]);
 
-        return response()->json([
+        $cleanPhone = $this->normalizePhone($data['phone']);
+        $demoEnabled = (bool) config('swami.demo_otp_enabled');
+        $otp = $demoEnabled
+            ? (string) config('swami.demo_otp_code', '1234')
+            : str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
+
+        Cache::put(
+            "otp:astrologer:{$cleanPhone}",
+            hash('sha256', $otp),
+            now()->addMinutes((int) config('swami.otp_ttl_minutes', 5))
+        );
+
+        if (!$demoEnabled) {
+            Log::info('Production Acharya OTP dispatched', ['phone_tail' => substr($cleanPhone, -4)]);
+        }
+
+        return response()->json(array_filter([
             'success' => true,
             'message' => 'OTP sent to Acharya mobile number.',
             'phone' => $data['phone'],
-            'demo_otp' => '1234',
-        ]);
+            'demo_otp' => $demoEnabled ? $otp : null,
+        ], fn ($v) => $v !== null));
     }
 
     public function verifyOtp(Request $request): JsonResponse
@@ -35,14 +53,22 @@ class AstrologerAuthController extends Controller
             'otp' => ['required', 'string', 'size:4'],
         ]);
 
-        if ($data['otp'] !== '1234') {
+        $cleanPhone = $this->normalizePhone($data['phone']);
+        $cachedHash = Cache::get("otp:astrologer:{$cleanPhone}");
+        $demoEnabled = (bool) config('swami.demo_otp_enabled');
+        $demoMatches = $demoEnabled && $data['otp'] === (string) config('swami.demo_otp_code', '1234');
+        $cacheMatches = is_string($cachedHash) && hash_equals($cachedHash, hash('sha256', $data['otp']));
+
+        if (!$cacheMatches && !$demoMatches) {
             return response()->json([
                 'success' => false,
-                'message' => 'Invalid OTP entered. Use 1234 for verification.',
+                'message' => $demoEnabled
+                    ? 'Invalid OTP entered. Use 1234 for verification.'
+                    : 'Invalid or expired OTP entered.',
             ], 422);
         }
 
-        $cleanPhone = $this->normalizePhone($data['phone']);
+        Cache::forget("otp:astrologer:{$cleanPhone}");
         $user = User::where('phone', $cleanPhone)->first();
 
         if (!$user) {
@@ -158,11 +184,21 @@ class AstrologerAuthController extends Controller
             'cert_doc_base64' => ['nullable', 'string'],
         ]);
 
-        if (!empty($data['otp']) && $data['otp'] !== '1234') {
-            return response()->json([
-                'success' => false,
-                'message' => 'Invalid OTP entered. Use 1234 to submit application.',
-            ], 422);
+        if (!empty($data['otp'])) {
+            $cleanPhoneForOtp = $this->normalizePhone($data['phone']);
+            $cachedHash = Cache::get("otp:astrologer:{$cleanPhoneForOtp}");
+            $demoEnabled = (bool) config('swami.demo_otp_enabled');
+            $demoMatches = $demoEnabled && $data['otp'] === (string) config('swami.demo_otp_code', '1234');
+            $cacheMatches = is_string($cachedHash) && hash_equals($cachedHash, hash('sha256', $data['otp']));
+            if (!$cacheMatches && !$demoMatches) {
+                return response()->json([
+                    'success' => false,
+                    'message' => $demoEnabled
+                        ? 'Invalid OTP entered. Use 1234 to submit application.'
+                        : 'Invalid or expired OTP entered.',
+                ], 422);
+            }
+            Cache::forget("otp:astrologer:{$cleanPhoneForOtp}");
         }
 
         $cleanPhone = $this->normalizePhone($data['phone']);

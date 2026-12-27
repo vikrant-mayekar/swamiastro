@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:swami_astro/data/seed_data.dart';
@@ -826,37 +827,39 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 ),
                               ),
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  const Expanded(child: Divider(color: AppColors.authBorder)),
-                                  Container(
-                                    margin: const EdgeInsets.symmetric(horizontal: 12),
-                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-                                    decoration: BoxDecoration(
-                                      color: AppColors.authWhite,
-                                      borderRadius: BorderRadius.circular(12),
-                                      border: Border.all(color: AppColors.authBorder),
-                                    ),
-                                    child: const Text(
-                                      'OR',
-                                      style: TextStyle(
-                                        fontSize: 11.5,
-                                        fontWeight: FontWeight.w700,
-                                        color: AppColors.authSecondaryText,
+                              if (!kReleaseMode || const bool.fromEnvironment('ENABLE_DEMO_MODE')) ...[
+                                const SizedBox(height: 10),
+                                Row(
+                                  children: [
+                                    const Expanded(child: Divider(color: AppColors.authBorder)),
+                                    Container(
+                                      margin: const EdgeInsets.symmetric(horizontal: 12),
+                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: AppColors.authWhite,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: AppColors.authBorder),
+                                      ),
+                                      child: const Text(
+                                        'OR',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.authSecondaryText,
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                  const Expanded(child: Divider(color: AppColors.authBorder)),
-                                ],
-                              ),
-                              const SizedBox(height: 14),
-                              SocialOrOtpButton(
-                                label: 'Instant Demo Access (Aarav Sharma)',
-                                icon: Icons.person_outline_rounded,
-                                isLoading: _demoLoading,
-                                onPressed: _instantDemo,
-                              ),
+                                    const Expanded(child: Divider(color: AppColors.authBorder)),
+                                  ],
+                                ),
+                                const SizedBox(height: 14),
+                                SocialOrOtpButton(
+                                  label: 'Instant Demo Access (Aarav Sharma)',
+                                  icon: Icons.person_outline_rounded,
+                                  isLoading: _demoLoading,
+                                  onPressed: _instantDemo,
+                                ),
+                              ],
                               const SizedBox(height: 44),
                             ],
                           ),

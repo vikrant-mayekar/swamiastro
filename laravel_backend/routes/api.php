@@ -10,23 +10,42 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsultationController;
 use App\Http\Controllers\Api\KundliController;
 use App\Http\Controllers\Api\WalletMallController;
+use App\Http\Middleware\RejectSuspendedUsers;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
-    Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => 'Swami Astro API']));
+    Route::get('/health', function () {
+        $dbConnected = false;
+        try {
+            DB::connection()->getPdo();
+            $dbConnected = true;
+        } catch (\Throwable) {
+            $dbConnected = false;
+        }
 
-    // Public Customer Auth Routes
-    Route::post('/auth/send-otp', [AuthController::class, 'sendOtp']);
-    Route::post('/auth/verify-otp', [AuthController::class, 'verifyOtp']);
-    Route::post('/auth/login', [AuthController::class, 'login']);
-    Route::post('/auth/register', [AuthController::class, 'register']);
-    Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+        return response()->json([
+            'status' => $dbConnected ? 'ok' : 'degraded',
+            'app' => 'Swami Astro API',
+            'database' => $dbConnected ? 'connected' : 'error',
+            'environment' => app()->environment(),
+            'timestamp' => now()->toIso8601String(),
+        ], $dbConnected ? 200 : 503);
+    });
 
-    // Public Astrologer Auth Routes (Acharya App)
-    Route::post('/astrologer/auth/send-otp', [AstrologerAuthController::class, 'sendOtp']);
-    Route::post('/astrologer/auth/verify-otp', [AstrologerAuthController::class, 'verifyOtp']);
-    Route::post('/astrologer/auth/login', [AstrologerAuthController::class, 'login']);
-    Route::post('/astrologer/auth/register', [AstrologerAuthController::class, 'register']);
+    // Rate-Limited Public Auth Routes
+    Route::middleware('throttle:30,1')->group(function () {
+        Route::post('/auth/send-otp', [AuthController::class, 'sendOtp']);
+        Route::post('/auth/verify-otp', [AuthController::class, 'verifyOtp']);
+        Route::post('/auth/login', [AuthController::class, 'login']);
+        Route::post('/auth/register', [AuthController::class, 'register']);
+        Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+
+        Route::post('/astrologer/auth/send-otp', [AstrologerAuthController::class, 'sendOtp']);
+        Route::post('/astrologer/auth/verify-otp', [AstrologerAuthController::class, 'verifyOtp']);
+        Route::post('/astrologer/auth/login', [AstrologerAuthController::class, 'login']);
+        Route::post('/astrologer/auth/register', [AstrologerAuthController::class, 'register']);
+    });
     Route::get('/astrologer/docs/{filename}', [AstrologerPortalController::class, 'docMedia']);
 
     // Public Discovery Routes
@@ -38,8 +57,8 @@ Route::prefix('v1')->group(function () {
     Route::get('/blogs/{id}', [AstroController::class, 'blogDetail']);
     Route::get('/astromall', [WalletMallController::class, 'astromall']);
 
-    // Authenticated Seeker Routes (Sanctum)
-    Route::middleware('auth:sanctum')->group(function () {
+    // Authenticated Seeker, Acharya & Admin Routes (Sanctum + Active User Check)
+    Route::middleware(['auth:sanctum', RejectSuspendedUsers::class])->group(function () {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::get('/home', [AstroController::class, 'home']);
 

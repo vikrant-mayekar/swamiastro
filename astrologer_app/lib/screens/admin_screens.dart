@@ -692,16 +692,17 @@ class _AdminPayoutsViewState extends State<_AdminPayoutsView> {
                     style: const TextStyle(color: AppColors.textSecondary, fontSize: 12),
                   ),
                   const SizedBox(height: 8),
-                  Row(
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
                       _StatusChip(status),
-                      const Spacer(),
                       if (status == 'Processing') ...[
                         TextButton(
                           onPressed: () => state.processAdminPayout((p['id'] as num).toInt(), 'Rejected'),
                           child: const Text('Reject', style: TextStyle(color: AppColors.error)),
                         ),
-                        const SizedBox(width: 6),
                         ElevatedButton(
                           onPressed: () => state.processAdminPayout((p['id'] as num).toInt(), 'Settled'),
                           style: ElevatedButton.styleFrom(backgroundColor: AppColors.success),
@@ -1384,7 +1385,10 @@ class _AdminRolesViewState extends State<_AdminRolesView> {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 26),
       children: [
-        Row(
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
           children: [
             ChoiceChip(
               label: const Text('Roles'),
@@ -1393,7 +1397,6 @@ class _AdminRolesViewState extends State<_AdminRolesView> {
               labelStyle: TextStyle(color: _subTab == 0 ? Colors.white : AppColors.textPrimary),
               onSelected: (_) => setState(() => _subTab = 0),
             ),
-            const SizedBox(width: 8),
             ChoiceChip(
               label: const Text('Staff & Users'),
               selected: _subTab == 1,
@@ -1401,7 +1404,6 @@ class _AdminRolesViewState extends State<_AdminRolesView> {
               labelStyle: TextStyle(color: _subTab == 1 ? Colors.white : AppColors.textPrimary),
               onSelected: (_) => setState(() => _subTab = 1),
             ),
-            const Spacer(),
             ElevatedButton.icon(
               onPressed: () => _openRoleEditor(context),
               icon: const Icon(Icons.add_rounded, size: 17),
