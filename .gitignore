@@ -26,16 +26,13 @@ npm-debug.*
 yarn-debug.*
 yarn-error.*
 
-# macOS
-.DS_Store
-*.pem
-
-# local env files
+# Generated / local archives & agent config
+.claude/
+*.zip
+.env
 .env*.local
+.DS_Store
 
-# typescript
-*.tsbuildinfo
-
-# generated native folders
+# generated native folders at repo root (not flutter_app)
 /ios
 /android
