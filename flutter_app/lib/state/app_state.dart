@@ -2,12 +2,16 @@ import 'package:flutter/material.dart';
 import 'package:swami_astro/data/seed_data.dart';
 import 'package:swami_astro/models/app_models.dart';
 import 'package:swami_astro/services/api_client.dart';
+import 'package:swami_astro/services/rtc_consultation_service.dart';
 import 'package:swami_astro/theme/app_theme.dart';
 
 class AppState extends ChangeNotifier {
   final ApiClient api;
+  final RtcConsultationService rtc;
 
-  AppState({ApiClient? apiClient}) : api = apiClient ?? ApiClient();
+  AppState({ApiClient? apiClient, RtcConsultationService? rtcService})
+      : api = apiClient ?? ApiClient(),
+        rtc = rtcService ?? RtcConsultationService(api: apiClient ?? ApiClient());
 
   bool isAuthenticated = false;
   bool backendConnected = false;
@@ -528,8 +532,32 @@ class AppState extends ChangeNotifier {
   }
 
   void recordConsultation(ConsultationRecord rec) {
-    consultations.insert(0, rec);
+    upsertConsultation(rec);
+  }
+
+  void upsertConsultation(ConsultationRecord rec) {
+    final idx = consultations.indexWhere((c) => c.id == rec.id);
+    if (idx >= 0) {
+      consultations[idx] = rec;
+    } else {
+      consultations.insert(0, rec);
+    }
     notifyListeners();
+  }
+
+  void setWalletBalance(int balance) {
+    user = user.copyWith(walletBalance: balance);
+    notifyListeners();
+  }
+
+  Future<void> refreshConsultations() async {
+    final conRes = await api.get('/consultations');
+    if (conRes != null && conRes['consultations'] is List) {
+      consultations = (conRes['consultations'] as List)
+          .map((e) => ConsultationRecord.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+      notifyListeners();
+    }
   }
 
   bool placeMallOrder(MallItem item) {

@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:swami_astro/models/app_models.dart';
 import 'package:swami_astro/screens/account_wallet_screens.dart';
+import 'package:swami_astro/screens/astrologer_workspace_screen.dart';
 import 'package:swami_astro/screens/auth_screens.dart';
+import 'package:swami_astro/screens/consultation_chat_screens.dart';
 import 'package:swami_astro/screens/service_screens.dart';
 import 'package:swami_astro/state/app_state.dart';
 import 'package:swami_astro/theme/app_theme.dart';
@@ -33,7 +35,7 @@ class _MainShellState extends State<MainShell> {
     final pages = [
       HomeTab(onSwitchTab: (i) => setState(() => _tabIndex = i)),
       AstrologersTab(onBack: () => setState(() => _tabIndex = 0)),
-      const ChatTab(),
+      ChatTab(onExploreAstrologers: () => setState(() => _tabIndex = 1)),
       const ReportsTab(),
       const ProfileTab(),
     ];
@@ -81,6 +83,7 @@ class _MainShellState extends State<MainShell> {
                   _drawerTile(Icons.color_lens_outlined, 'Theme Colour', () { Navigator.pop(context); showThemePickerDialog(context); }),
                   _drawerTile(Icons.language_outlined, 'Language Settings', () { Navigator.pop(context); _openRoute(const LanguageScreen()); }),
                   _drawerTile(Icons.star_outline, 'Reviews', () { Navigator.pop(context); _openRoute(const ReviewsScreen()); }),
+                  _drawerTile(Icons.support_agent_rounded, 'Acharya Desk (Live Queue)', () { Navigator.pop(context); _openRoute(const AstrologerWorkspaceScreen()); }),
                   _drawerTile(Icons.help_outline, 'FAQ & Help', () { Navigator.pop(context); _openRoute(const HelpSupportScreen()); }),
                   _drawerTile(Icons.logout, 'Logout', () async {
                     final nav = Navigator.of(context);
@@ -1282,70 +1285,12 @@ class _AstrologersTabState extends State<AstrologersTab> {
 }
 
 class ChatTab extends StatelessWidget {
-  const ChatTab({super.key});
+  final VoidCallback? onExploreAstrologers;
+  const ChatTab({super.key, this.onExploreAstrologers});
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          const Text('Consultations & Chat', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-          const SizedBox(height: 12),
-          const SectionHeader(title: 'Recent Sessions'),
-          ...state.consultations.map(
-            (c) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: AppCard(
-                onTap: () {
-                  final astro = state.astrologers.firstWhere((a) => a.id == c.astrologerId, orElse: () => state.astrologers.first);
-                  Navigator.push(context, MaterialPageRoute(builder: (_) => ConsultationScreen(astrologer: astro, mode: c.mode)));
-                },
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Text(c.astrologerName, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        StatusBadge(label: '${c.mode.toUpperCase()} • ${c.durationMins}m'),
-                      ],
-                    ),
-                    const SizedBox(height: 6),
-                    Text(c.lastMessage, style: const TextStyle(color: AppColors.secondaryText, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          const SizedBox(height: 10),
-          AppCard(
-            color: state.palette.light,
-            borderColor: state.palette.softBorder,
-            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembershipScreen())),
-            child: Row(
-              children: [
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Daily Pass Membership', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 15)),
-                      Text('Chat with Astrologer for Free everyday', style: TextStyle(fontSize: 12, color: AppColors.secondaryText)),
-                    ],
-                  ),
-                ),
-                ElevatedButton(
-                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const MembershipScreen())),
-                  style: ElevatedButton.styleFrom(minimumSize: const Size(96, 38)),
-                  child: const Text('Buy Now'),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
+    return ConsultationChatListView(onExploreAstrologers: onExploreAstrologers);
   }
 }
 

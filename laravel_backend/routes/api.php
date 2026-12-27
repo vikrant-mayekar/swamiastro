@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AstroController;
+use App\Http\Controllers\Api\AstrologerWorkspaceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsultationController;
 use App\Http\Controllers\Api\KundliController;
@@ -42,10 +43,26 @@ Route::prefix('v1')->group(function () {
         Route::post('/kundlis', [KundliController::class, 'store']);
         Route::post('/kundli-matching', [KundliController::class, 'matching']);
 
+        Route::get('/rtc/config', [ConsultationController::class, 'rtcConfig']);
         Route::get('/consultations', [ConsultationController::class, 'index']);
+        Route::get('/consultations/media/{filename}', [ConsultationController::class, 'media']);
         Route::post('/consultations/start', [ConsultationController::class, 'start']);
+        Route::get('/consultations/{id}/sync', [ConsultationController::class, 'sync']);
         Route::post('/consultations/{id}/message', [ConsultationController::class, 'sendMessage']);
+        Route::post('/consultations/{id}/typing', [ConsultationController::class, 'typing']);
+        Route::post('/consultations/{id}/read', [ConsultationController::class, 'markRead']);
+        Route::post('/consultations/{id}/signal', [ConsultationController::class, 'sendSignal']);
+        Route::post('/consultations/{id}/tick', [ConsultationController::class, 'tick']);
+        Route::post('/consultations/{id}/timeout', [ConsultationController::class, 'timeout']);
         Route::post('/consultations/{id}/end', [ConsultationController::class, 'end']);
+
+        // Astrologer Workspace Consultation Routes
+        Route::get('/astrologer/consultations', [AstrologerWorkspaceController::class, 'consultations']);
+        Route::post('/astrologer/consultations/{id}/accept', [AstrologerWorkspaceController::class, 'accept']);
+        Route::post('/astrologer/consultations/{id}/reject', [AstrologerWorkspaceController::class, 'reject']);
+        Route::post('/astrologer/consultations/{id}/message', [AstrologerWorkspaceController::class, 'sendMessage']);
+        Route::post('/astrologer/consultations/{id}/typing', [AstrologerWorkspaceController::class, 'typing']);
+        Route::post('/astrologer/consultations/{id}/end', [AstrologerWorkspaceController::class, 'end']);
 
         Route::get('/bookings', [ConsultationController::class, 'bookings']);
         Route::post('/bookings', [ConsultationController::class, 'createBooking']);

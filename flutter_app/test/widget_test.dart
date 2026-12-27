@@ -1,11 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:swami_astro/data/seed_data.dart';
 import 'package:swami_astro/main.dart';
 import 'package:swami_astro/screens/auth_screens.dart';
+import 'package:swami_astro/screens/consultation_call_screens.dart';
+import 'package:swami_astro/screens/consultation_chat_screens.dart';
 import 'package:swami_astro/screens/main_tabs.dart';
 import 'package:swami_astro/services/api_client.dart';
+import 'package:swami_astro/services/rtc_consultation_service.dart';
 import 'package:swami_astro/state/app_state.dart';
+
+class _FakeRtcDeviceBridge extends RtcDeviceBridge {
+  bool denyMic;
+  bool denyCamera;
+
+  _FakeRtcDeviceBridge({this.denyMic = false, this.denyCamera = false});
+
+  @override
+  Future<MediaPermissionStatus> requestPermissions({required bool video}) async {
+    if (denyMic) {
+      return const MediaPermissionStatus(granted: false, microphone: false, camera: false);
+    }
+    if (video && denyCamera) {
+      return const MediaPermissionStatus(granted: false, microphone: true, camera: false);
+    }
+    return MediaPermissionStatus(granted: true, microphone: true, camera: video);
+  }
+
+  @override
+  Future<void> setSpeakerphone(bool enabled) async {}
+
+  @override
+  Future<void> setMicrophoneMuted(bool muted) async {}
+
+  @override
+  Future<bool> hasInternet() async => true;
+}
 
 class _FakeApiClient extends ApiClient {
   bool simulateOffline;
@@ -16,6 +47,35 @@ class _FakeApiClient extends ApiClient {
   @override
   Future<Map<String, dynamic>?> get(String path) async {
     if (simulateOffline) return null;
+    if (path == '/rtc/config') {
+      return {
+        'success': true,
+        'ice_servers': [
+          {'urls': 'stun:stun.l.google.com:19302'},
+        ],
+      };
+    }
+    if (path.contains('/sync')) {
+      return {
+        'success': true,
+        'wallet_balance': 420,
+        'consultation': {
+          'id': 91,
+          'astrologer_id': 1,
+          'astrologer_name': 'Ms. Maeve Lesch',
+          'mode': 'call',
+          'duration_mins': 1,
+          'cost': 30,
+          'rate_per_min': 30,
+          'status': 'Active',
+          'call_state': 'connected',
+          'last_message': 'Connected',
+          'messages': [],
+        },
+        'new_messages': [],
+        'signals': [],
+      };
+    }
     return {'success': true};
   }
 
@@ -75,6 +135,66 @@ class _FakeApiClient extends ApiClient {
     }
     if (path == '/auth/forgot-password') {
       return {'_statusCode': 200, 'success': true, 'message': 'Email has been sent Successful'};
+    }
+    if (path == '/consultations/start') {
+      final mode = body['mode'] ?? 'chat';
+      return {
+        '_statusCode': 201,
+        'success': true,
+        'consultation': {
+          'id': 91,
+          'astrologer_id': body['astrologer_id'] ?? 1,
+          'astrologer_name': 'Ms. Maeve Lesch',
+          'mode': mode,
+          'duration_mins': 1,
+          'cost': 0,
+          'rate_per_min': mode == 'video' ? 40 : (mode == 'call' ? 30 : 20),
+          'status': mode == 'chat' ? 'Active' : 'Ringing',
+          'call_state': mode == 'chat' ? 'connected' : 'ringing',
+          'last_message': 'Namaste! Ready for your consultation.',
+          'structured_messages': [
+            {
+              'id': 1,
+              'sender_role': 'astro',
+              'message_type': 'text',
+              'body': 'Namaste! Ready for your consultation.',
+              'time': 'Now',
+            }
+          ],
+        },
+      };
+    }
+    if (path.endsWith('/message')) {
+      return {
+        '_statusCode': 200,
+        'success': true,
+        'message_item': {
+          'id': 2,
+          'sender_role': 'user',
+          'message_type': body['message_type'] ?? 'text',
+          'body': body['text'] ?? 'Test message',
+          'time': 'Now',
+        },
+      };
+    }
+    if (path.endsWith('/tick')) {
+      return {
+        '_statusCode': 200,
+        'success': true,
+        'wallet_balance': 420,
+        'cost': 30,
+        'billed_mins': 1,
+        'low_balance': false,
+        'should_end': false,
+      };
+    }
+    if (path.endsWith('/end')) {
+      return {
+        '_statusCode': 200,
+        'success': true,
+        'wallet_balance': 420,
+        'cost': 30,
+      };
     }
     return {'_statusCode': 200, 'success': true};
   }
@@ -267,6 +387,101 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 verified experts'), findsOneWidget);
     expect(find.text('Acharya Meera Sharma'), findsOneWidget);
+  });
+
+  testWidgets('Redesigned Chat, Audio Call, Video Call and Permission Error Handling work cleanly', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final fakeApi = _FakeApiClient();
+    final state = AppState(
+      apiClient: fakeApi,
+      rtcService: RtcConsultationService(api: fakeApi, deviceBridge: _FakeRtcDeviceBridge()),
+    );
+
+    // 1. Chat Tab List View
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: const MaterialApp(home: MainShell(initialIndex: 2)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Consultations & Chat'), findsOneWidget);
+    expect(find.text('Acharya Desk'), findsOneWidget);
+
+    // 2. Individual Chat Consultation + Real Message Send
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: MaterialApp(home: ConsultationChatScreen(astrologer: SeedData.astrologers.first)),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Ms. Maeve Lesch'), findsOneWidget);
+    expect(find.text('Write your question...'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'When is career promotion expected?');
+    await tester.tap(find.byIcon(Icons.send_rounded));
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('When is career promotion expected?'), findsOneWidget);
+    expect(fakeApi.postCalls.any((c) => c.$1.endsWith('/message')), isTrue);
+
+    await tester.tap(find.text('End'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chat Session Completed'), findsOneWidget);
+
+    // 3. Audio Call Screen & End
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: state,
+        child: MaterialApp(home: ConsultationAudioCallScreen(astrologer: SeedData.astrologers.first)),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.text('Mute'), findsOneWidget);
+    expect(find.text('Earpiece'), findsOneWidget);
+    expect(find.text('End'), findsOneWidget);
+    await tester.tap(find.text('End'));
+    await tester.pumpAndSettle();
+    expect(find.text('Audio Call Completed'), findsOneWidget);
+
+    // 4. Video Call Screen with Camera Permission Denied handling
+    final deniedState = AppState(
+      apiClient: fakeApi,
+      rtcService: RtcConsultationService(
+        api: fakeApi,
+        deviceBridge: _FakeRtcDeviceBridge(denyCamera: true),
+      ),
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: deniedState,
+        child: MaterialApp(home: ConsultationVideoCallScreen(astrologer: SeedData.astrologers.first)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Camera Permission Required'), findsWidgets);
+    expect(find.text('Retry Connection'), findsOneWidget);
+    expect(find.text('Continue via Chat'), findsOneWidget);
+
+    // 5. Audio Call Screen with Microphone Permission Denied handling
+    final micDeniedState = AppState(
+      apiClient: fakeApi,
+      rtcService: RtcConsultationService(
+        api: fakeApi,
+        deviceBridge: _FakeRtcDeviceBridge(denyMic: true),
+      ),
+    );
+    await tester.pumpWidget(
+      ChangeNotifierProvider.value(
+        value: micDeniedState,
+        child: MaterialApp(home: ConsultationAudioCallScreen(astrologer: SeedData.astrologers.first)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Microphone Permission Required'), findsWidgets);
   });
 
   testWidgets('SwamiAstroApp root builds without errors', (WidgetTester tester) async {

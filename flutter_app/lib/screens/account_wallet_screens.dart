@@ -1,8 +1,9 @@
-import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:swami_astro/data/seed_data.dart';
 import 'package:swami_astro/models/app_models.dart';
+import 'package:swami_astro/screens/consultation_call_screens.dart';
+import 'package:swami_astro/screens/consultation_chat_screens.dart';
 import 'package:swami_astro/state/app_state.dart';
 import 'package:swami_astro/theme/app_theme.dart';
 import 'package:swami_astro/widgets/astro_widgets.dart';
@@ -205,201 +206,39 @@ class _BookAppointmentScreenState extends State<BookAppointmentScreen> {
   }
 }
 
-class ConsultationScreen extends StatefulWidget {
+class ConsultationScreen extends StatelessWidget {
   final Astrologer astrologer;
   final String mode;
-  const ConsultationScreen({super.key, required this.astrologer, required this.mode});
+  final ConsultationRecord? existingConsultation;
+  final bool isIncoming;
 
-  @override
-  State<ConsultationScreen> createState() => _ConsultationScreenState();
-}
-
-class _ConsultationScreenState extends State<ConsultationScreen> {
-  final _msgCtrl = TextEditingController();
-  final List<Map<String, String>> _messages = [];
-  Timer? _timer;
-  int _seconds = 0;
-  bool _ended = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _messages.add({
-      'sender': 'astro',
-      'text': 'Namaste! I have opened your birth chart. What question is on your mind today?',
-    });
-    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && !_ended) setState(() => _seconds++);
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  void _endSession() {
-    final state = context.read<AppState>();
-    final rate = widget.mode == 'video' ? widget.astrologer.videoPricePerMin : widget.astrologer.pricePerMin;
-    final mins = (_seconds / 60).ceil().clamp(1, 60);
-    final cost = (mins * rate).clamp(0, state.user.walletBalance);
-    if (cost > 0) {
-      state.deductWallet(cost, '${widget.mode.toUpperCase()} • ${widget.astrologer.name}', '$mins min @ ₹$rate/min');
-    }
-    state.recordConsultation(
-      ConsultationRecord(
-        id: DateTime.now().millisecondsSinceEpoch,
-        astrologerId: widget.astrologer.id,
-        astrologerName: widget.astrologer.name,
-        mode: widget.mode,
-        durationMins: mins,
-        cost: cost,
-        status: 'Completed',
-        lastMessage: _messages.last['text'] ?? 'Session completed',
-        messages: _messages,
-      ),
-    );
-    setState(() => _ended = true);
-  }
+  const ConsultationScreen({
+    super.key,
+    required this.astrologer,
+    required this.mode,
+    this.existingConsultation,
+    this.isIncoming = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final state = context.watch<AppState>();
-    final rate = widget.mode == 'video' ? widget.astrologer.videoPricePerMin : widget.astrologer.pricePerMin;
-    if (state.user.walletBalance < rate && !_ended) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Insufficient Balance')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.account_balance_wallet_outlined, size: 54, color: AppColors.primary),
-                const SizedBox(height: 12),
-                Text('Minimum ₹$rate needed to start ${widget.mode}.', textAlign: TextAlign.center),
-                const SizedBox(height: 16),
-                ElevatedButton(
-                  onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const WalletScreen())),
-                  child: const Text('Recharge Wallet'),
-                ),
-              ],
-            ),
-          ),
-        ),
+    if (mode == 'call') {
+      return ConsultationAudioCallScreen(
+        astrologer: astrologer,
+        existingConsultation: existingConsultation,
+        isIncoming: isIncoming,
       );
     }
-
-    if (_ended) {
-      return Scaffold(
-        appBar: AppBar(title: const Text('Session Summary')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.check_circle, size: 68, color: AppColors.success),
-                const SizedBox(height: 12),
-                const Text('Session Completed', style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800)),
-                const SizedBox(height: 20),
-                ElevatedButton(
-                  onPressed: () => Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const ReviewsScreen())),
-                  child: const Text('Rate & Review Experience'),
-                ),
-                const SizedBox(height: 10),
-                OutlinedButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Back'),
-                ),
-              ],
-            ),
-          ),
-        ),
+    if (mode == 'video') {
+      return ConsultationVideoCallScreen(
+        astrologer: astrologer,
+        existingConsultation: existingConsultation,
+        isIncoming: isIncoming,
       );
     }
-
-    final timeLabel = '${(_seconds ~/ 60).toString().padLeft(2, '0')}:${(_seconds % 60).toString().padLeft(2, '0')}';
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Text('${widget.astrologer.name} • $timeLabel'),
-        actions: [
-          TextButton(
-            onPressed: _endSession,
-            child: const Text('End', style: TextStyle(color: AppColors.error, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-      body: widget.mode == 'chat'
-          ? Column(
-              children: [
-                Expanded(
-                  child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
-                    itemCount: _messages.length,
-                    itemBuilder: (ctx, i) {
-                      final m = _messages[i];
-                      final isUser = m['sender'] == 'user';
-                      return Align(
-                        alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 10),
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: isUser ? state.palette.primary : AppColors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: isUser ? null : Border.all(color: AppColors.border),
-                          ),
-                          child: Text(m['text']!, style: TextStyle(color: isUser ? Colors.white : AppColors.primaryText)),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.all(10),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: TextField(controller: _msgCtrl, decoration: const InputDecoration(hintText: 'Write a reply...')),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton.filled(
-                        onPressed: () {
-                          if (_msgCtrl.text.trim().isEmpty) return;
-                          final t = _msgCtrl.text.trim();
-                          _msgCtrl.clear();
-                          setState(() {
-                            _messages.add({'sender': 'user', 'text': t});
-                            _messages.add({'sender': 'astro', 'text': 'Your Lagna & Dasha look encouraging for steady progress this quarter.'});
-                          });
-                        },
-                        icon: const Icon(Icons.send),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            )
-          : Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  AstrologerAvatar(config: widget.astrologer.avatarConfig, size: 108, online: true),
-                  const SizedBox(height: 16),
-                  Text(widget.astrologer.name, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w700)),
-                  Text('$timeLabel • ₹$rate/min', style: const TextStyle(color: AppColors.secondaryText)),
-                  const SizedBox(height: 36),
-                  FloatingActionButton(
-                    backgroundColor: AppColors.error,
-                    onPressed: _endSession,
-                    child: const Icon(Icons.call_end, color: Colors.white),
-                  ),
-                ],
-              ),
-            ),
+    return ConsultationChatScreen(
+      astrologer: astrologer,
+      existingConsultation: existingConsultation,
     );
   }
 }

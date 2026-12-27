@@ -85,6 +85,25 @@ class AuthTokens {
   );
 }
 
+class ConsultTokens {
+  static const Color primaryOrange = Color(0xFFF05A00);
+  static const Color secondaryOrange = Color(0xFFFF8A00);
+  static const Color background = Color(0xFFFFFAF5);
+  static const Color card = Color(0xFFFFFFFF);
+  static const Color text = Color(0xFF242424);
+  static const Color secondaryText = Color(0xFF858585);
+  static const Color success = Color(0xFF16A36A);
+  static const Color error = Color(0xFFE53935);
+  static const Color softOrange = Color(0xFFFFF0E5);
+  static const Color border = Color(0xFFEDE2D6);
+
+  static const LinearGradient orangeGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [primaryOrange, secondaryOrange],
+  );
+}
+
 class ThemePalette {
   final Color primary;
   final Color deep;

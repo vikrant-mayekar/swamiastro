@@ -387,6 +387,50 @@ class BookingRecord {
       );
 }
 
+class ConsultationMessageItem {
+  final int id;
+  final String senderRole;
+  final String messageType;
+  final String body;
+  final String? attachmentName;
+  final String? attachmentUrl;
+  final int? durationSecs;
+  final String? readAt;
+  final String timeLabel;
+
+  const ConsultationMessageItem({
+    required this.id,
+    required this.senderRole,
+    required this.messageType,
+    required this.body,
+    this.attachmentName,
+    this.attachmentUrl,
+    this.durationSecs,
+    this.readAt,
+    this.timeLabel = 'Now',
+  });
+
+  factory ConsultationMessageItem.fromJson(Map<String, dynamic> j) {
+    final createdRaw = j['created_at']?.toString();
+    var timeLabel = j['time']?.toString() ?? 'Now';
+    if (createdRaw != null && createdRaw.contains('T')) {
+      final hhmm = createdRaw.split('T').last;
+      if (hhmm.length >= 5) timeLabel = hhmm.substring(0, 5);
+    }
+    return ConsultationMessageItem(
+      id: (j['id'] as num?)?.toInt() ?? DateTime.now().millisecondsSinceEpoch,
+      senderRole: j['sender_role']?.toString() ?? j['sender']?.toString() ?? 'user',
+      messageType: j['message_type']?.toString() ?? j['type']?.toString() ?? 'text',
+      body: j['body']?.toString() ?? j['text']?.toString() ?? '',
+      attachmentName: j['attachment_name']?.toString(),
+      attachmentUrl: j['attachment_url']?.toString(),
+      durationSecs: (j['duration_secs'] as num?)?.toInt(),
+      readAt: j['read_at']?.toString(),
+      timeLabel: timeLabel,
+    );
+  }
+}
+
 class ConsultationRecord {
   final int id;
   final int astrologerId;
@@ -394,9 +438,18 @@ class ConsultationRecord {
   final String mode;
   final int durationMins;
   final int cost;
+  final int ratePerMin;
   final String status;
+  final String callState;
   final String lastMessage;
+  final int unreadCount;
+  final bool astroTyping;
+  final bool userTyping;
+  final String? endReason;
+  final String timeLabel;
+  final Map<String, dynamic>? seekerProfile;
   final List<Map<String, dynamic>> messages;
+  final List<ConsultationMessageItem> structuredMessages;
 
   const ConsultationRecord({
     required this.id,
@@ -405,26 +458,61 @@ class ConsultationRecord {
     required this.mode,
     required this.durationMins,
     required this.cost,
+    this.ratePerMin = 20,
     required this.status,
+    this.callState = 'connected',
     required this.lastMessage,
+    this.unreadCount = 0,
+    this.astroTyping = false,
+    this.userTyping = false,
+    this.endReason,
+    this.timeLabel = 'Just now',
+    this.seekerProfile,
     required this.messages,
+    this.structuredMessages = const [],
   });
 
-  factory ConsultationRecord.fromJson(Map<String, dynamic> j) => ConsultationRecord(
-        id: (j['id'] as num?)?.toInt() ?? 1,
-        astrologerId: (j['astrologer_id'] as num?)?.toInt() ?? 1,
-        astrologerName: (j['astrologer'] as Map?)?['name']?.toString() ??
-            j['astrologer_name']?.toString() ??
-            'Acharya',
-        mode: j['mode']?.toString() ?? 'chat',
-        durationMins: (j['duration_mins'] as num?)?.toInt() ?? 1,
-        cost: (j['cost'] as num?)?.toInt() ?? 0,
-        status: j['status']?.toString() ?? 'Completed',
-        lastMessage: j['last_message']?.toString() ?? '',
-        messages: (j['messages'] as List? ?? [])
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList(),
-      );
+  factory ConsultationRecord.fromJson(Map<String, dynamic> j) {
+    final structured = (j['structured_messages'] as List? ?? j['structuredMessages'] as List? ?? [])
+        .map((e) => ConsultationMessageItem.fromJson(Map<String, dynamic>.from(e)))
+        .toList();
+    final legacy = (j['messages'] as List? ?? [])
+        .map((e) => Map<String, dynamic>.from(e))
+        .toList();
+    final effectiveStructured = structured.isNotEmpty
+        ? structured
+        : legacy.map((e) => ConsultationMessageItem.fromJson(e)).toList();
+
+    final updatedRaw = j['updated_at']?.toString();
+    var timeLabel = 'Recent';
+    if (updatedRaw != null && updatedRaw.contains('T')) {
+      final hhmm = updatedRaw.split('T').last;
+      if (hhmm.length >= 5) timeLabel = hhmm.substring(0, 5);
+    }
+
+    return ConsultationRecord(
+      id: (j['id'] as num?)?.toInt() ?? 1,
+      astrologerId: (j['astrologer_id'] as num?)?.toInt() ?? 1,
+      astrologerName: (j['astrologer'] as Map?)?['name']?.toString() ??
+          j['astrologer_name']?.toString() ??
+          'Acharya',
+      mode: j['mode']?.toString() ?? 'chat',
+      durationMins: (j['duration_mins'] as num?)?.toInt() ?? 1,
+      cost: (j['cost'] as num?)?.toInt() ?? 0,
+      ratePerMin: (j['rate_per_min'] as num?)?.toInt() ?? 20,
+      status: j['status']?.toString() ?? 'Completed',
+      callState: j['call_state']?.toString() ?? 'connected',
+      lastMessage: j['last_message']?.toString() ?? '',
+      unreadCount: (j['unread_user_count'] as num?)?.toInt() ?? 0,
+      astroTyping: j['astro_typing'] == true || j['astro_typing'] == 1,
+      userTyping: j['user_typing'] == true || j['user_typing'] == 1,
+      endReason: j['end_reason']?.toString(),
+      timeLabel: timeLabel,
+      seekerProfile: j['user'] is Map ? Map<String, dynamic>.from(j['user']) : null,
+      messages: legacy,
+      structuredMessages: effectiveStructured,
+    );
+  }
 }
 
 class BlogPost {
