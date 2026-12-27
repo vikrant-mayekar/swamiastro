@@ -30,7 +30,11 @@ class _AstrologerDashboardShellState extends State<AstrologerDashboardShell> {
     final pendingIncoming = state.pendingIncomingSession;
 
     final tabs = [
-      AstrologerHomeTab(onOpenConsultationsFilter: _navigateToConsultations),
+      AstrologerHomeTab(
+        onOpenConsultationsFilter: _navigateToConsultations,
+        onOpenEarnings: () => setState(() => _tabIndex = 3),
+        onOpenProfile: () => setState(() => _tabIndex = 4),
+      ),
       ConsultationsTab(initialFilter: _consultationsFilter),
       const CustomersTab(),
       const EarningsTab(),
@@ -90,8 +94,15 @@ class _AstrologerDashboardShellState extends State<AstrologerDashboardShell> {
 
 class AstrologerHomeTab extends StatefulWidget {
   final ValueChanged<String> onOpenConsultationsFilter;
+  final VoidCallback onOpenEarnings;
+  final VoidCallback onOpenProfile;
 
-  const AstrologerHomeTab({super.key, required this.onOpenConsultationsFilter});
+  const AstrologerHomeTab({
+    super.key,
+    required this.onOpenConsultationsFilter,
+    required this.onOpenEarnings,
+    required this.onOpenProfile,
+  });
 
   @override
   State<AstrologerHomeTab> createState() => _AstrologerHomeTabState();
@@ -185,143 +196,205 @@ class _AstrologerHomeTabState extends State<AstrologerHomeTab> {
               gradient: AppTheme.brandGradient,
               borderRadius: BorderRadius.vertical(bottom: Radius.circular(30)),
             ),
-            child: SafeArea(
-              bottom: false,
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        AstroAvatarImage(
-                          avatarUrl: astro.avatarUrl,
-                          name: astro.name,
-                          size: 48,
+            child: ClipRRect(
+              borderRadius: const BorderRadius.vertical(bottom: Radius.circular(30)),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    right: -36,
+                    top: -26,
+                    child: IgnorePointer(
+                      child: Opacity(
+                        opacity: 0.16,
+                        child: Image.asset(
+                          'assets/images/auth/02-zodiac-wheel.png',
+                          width: 150,
+                          height: 150,
+                          fit: BoxFit.contain,
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      'Namaste, ${astro.name}',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 17,
-                                        fontWeight: FontWeight.w900,
-                                      ),
-                                    ),
-                                  ),
-                                  if (astro.verified) ...[
-                                    const SizedBox(width: 6),
-                                    const Icon(
-                                      Icons.verified_rounded,
-                                      color: Colors.white,
-                                      size: 17,
-                                    ),
-                                  ],
-                                ],
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                '${astro.specializations.first} • ★ ${astro.rating.toStringAsFixed(1)} (${astro.reviewsCount})',
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                        IconButton(
-                          onPressed: () => _showNotificationsSheet(context, dash, astro),
-                          icon: Badge(
-                            isLabelVisible: dash.incomingRequests > 0,
-                            label: Text('${dash.incomingRequests}'),
-                            child: const Icon(
-                              Icons.notifications_none_rounded,
-                              color: Colors.white,
-                              size: 26,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(20),
                       ),
+                    ),
+                  ),
+                  SafeArea(
+                    bottom: false,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 20),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 10,
-                                height: 10,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  color: _stateColor(astro.availabilityState),
+                              InkWell(
+                                onTap: widget.onOpenProfile,
+                                borderRadius: BorderRadius.circular(30),
+                                child: AstroAvatarImage(
+                                  avatarUrl: astro.avatarUrl,
+                                  name: astro.name,
+                                  size: 46,
                                 ),
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 10),
                               Expanded(
-                                child: Text(
-                                  'Availability Status: ${astro.statusText}',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w800,
-                                    fontSize: 13.5,
-                                    color: AppColors.textPrimary,
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            'Namaste, ${astro.name}',
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 16.5,
+                                              fontWeight: FontWeight.w900,
+                                            ),
+                                          ),
+                                        ),
+                                        if (astro.verified) ...[
+                                          const SizedBox(width: 5),
+                                          const Icon(
+                                            Icons.verified_rounded,
+                                            color: Colors.white,
+                                            size: 16,
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      '${astro.specializations.first} • ★ ${astro.rating.toStringAsFixed(1)} (${astro.reviewsCount})',
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white.withValues(alpha: 0.9),
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 6),
+                              InkWell(
+                                onTap: widget.onOpenEarnings,
+                                borderRadius: BorderRadius.circular(20),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withValues(alpha: 0.2),
+                                    borderRadius: BorderRadius.circular(20),
+                                    border: Border.all(
+                                      color: Colors.white.withValues(alpha: 0.4),
+                                    ),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.account_balance_wallet_outlined,
+                                        color: Colors.white,
+                                        size: 14,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '₹${state.earnings.availablePayoutBalance}',
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ],
                                   ),
                                 ),
                               ),
-                              Switch(
-                                value: astro.online,
-                                activeThumbColor: AppColors.success,
-                                onChanged: (val) =>
-                                    state.updateAvailability(val ? 'online' : 'offline'),
+                              IconButton(
+                                onPressed: () => _showNotificationsSheet(context, dash, astro),
+                                icon: Badge(
+                                  isLabelVisible: dash.incomingRequests > 0,
+                                  label: Text('${dash.incomingRequests}'),
+                                  child: const Icon(
+                                    Icons.notifications_none_rounded,
+                                    color: Colors.white,
+                                    size: 24,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
-                          Wrap(
-                            spacing: 6,
-                            runSpacing: 4,
-                            children: [
-                              ('online', 'Online'),
-                              ('busy', 'Busy'),
-                              ('offline', 'Offline'),
-                            ].map((entry) {
-                              final key = entry.$1;
-                              final label = entry.$2;
-                              final active = astro.availabilityState == key;
-                              return ChoiceChip(
-                                label: Text(label),
-                                selected: active,
-                                selectedColor: _stateColor(key),
-                                labelStyle: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w700,
-                                  color: active ? Colors.white : AppColors.textPrimary,
+                          const SizedBox(height: 14),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(22),
+                              boxShadow: AppTheme.softShadow,
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 10,
+                                      height: 10,
+                                      decoration: BoxDecoration(
+                                        shape: BoxShape.circle,
+                                        color: _stateColor(astro.availabilityState),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(
+                                        'Availability Status: ${astro.statusText}',
+                                        style: const TextStyle(
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13.5,
+                                          color: AppColors.textPrimary,
+                                        ),
+                                      ),
+                                    ),
+                                    Switch(
+                                      value: astro.online,
+                                      activeThumbColor: AppColors.success,
+                                      onChanged: (val) =>
+                                          state.updateAvailability(val ? 'online' : 'offline'),
+                                    ),
+                                  ],
                                 ),
-                                onSelected: (_) => state.updateAvailability(key),
-                              );
-                            }).toList(),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    ('online', 'Online'),
+                                    ('busy', 'Busy'),
+                                    ('offline', 'Offline'),
+                                  ].map((entry) {
+                                    final key = entry.$1;
+                                    final label = entry.$2;
+                                    final active = astro.availabilityState == key;
+                                    return ChoiceChip(
+                                      label: Text(label),
+                                      selected: active,
+                                      selectedColor: _stateColor(key),
+                                      labelStyle: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: active ? Colors.white : AppColors.textPrimary,
+                                      ),
+                                      onSelected: (_) => state.updateAvailability(key),
+                                    );
+                                  }).toList(),
+                                ),
+                              ],
+                            ),
                           ),
                         ],
                       ),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -344,6 +417,72 @@ class _AstrologerHomeTabState extends State<AstrologerHomeTab> {
                     ),
                   ),
                 ],
+                // Promotional Consultation Banner matching User App hero banner
+                Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: [Color(0xFFFFF4E6), Color(0xFFFFE5CA)],
+                    ),
+                    borderRadius: BorderRadius.circular(24),
+                    border: Border.all(color: AppColors.softPeach),
+                    boxShadow: AppTheme.softShadow,
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Swami Astro Acharya Desk',
+                              style: TextStyle(
+                                fontSize: 16.5,
+                                fontWeight: FontWeight.w900,
+                                color: AppColors.onboardingText,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              'Chat ₹${astro.chatRate} • Call ₹${astro.callRate} • Video ₹${astro.videoRate}/min',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.deepOrange,
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            ElevatedButton(
+                              onPressed: () => widget.onOpenConsultationsFilter('Incoming'),
+                              style: ElevatedButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(999),
+                                ),
+                              ),
+                              child: const Text('Live Queue →', style: TextStyle(fontSize: 12.5)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(18),
+                        child: Image.asset(
+                          'assets/images/auth/03-kundli-book-diya.png',
+                          width: 84,
+                          height: 84,
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
                 const Text(
                   'Dashboard Metrics',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),
@@ -418,6 +557,7 @@ class _AstrologerHomeTabState extends State<AstrologerHomeTab> {
                         _QuickActionTile(
                           width: width,
                           icon: Icons.call_rounded,
+                          imageAsset: 'assets/images/categories/free_kundli.jpg',
                           title: 'Incoming Calls',
                           subtitle: 'Audio consultation queue',
                           onTap: () => widget.onOpenConsultationsFilter('Audio'),
@@ -425,6 +565,7 @@ class _AstrologerHomeTabState extends State<AstrologerHomeTab> {
                         _QuickActionTile(
                           width: width,
                           icon: Icons.chat_bubble_rounded,
+                          imageAsset: 'assets/images/categories/daily_horoscope.jpg',
                           title: 'Incoming Chats',
                           subtitle: 'Live seeker messages',
                           onTap: () => widget.onOpenConsultationsFilter('Chat'),
@@ -432,6 +573,7 @@ class _AstrologerHomeTabState extends State<AstrologerHomeTab> {
                         _QuickActionTile(
                           width: width,
                           icon: Icons.videocam_rounded,
+                          imageAsset: 'assets/images/categories/vastu.jpg',
                           title: 'Video Consultations',
                           subtitle: 'Face-to-face Kundli',
                           onTap: () => widget.onOpenConsultationsFilter('Video'),
@@ -439,6 +581,7 @@ class _AstrologerHomeTabState extends State<AstrologerHomeTab> {
                         _QuickActionTile(
                           width: width,
                           icon: Icons.history_rounded,
+                          imageAsset: 'assets/images/categories/tarot_reading.jpg',
                           title: 'Consultation History',
                           subtitle: 'All past sessions',
                           onTap: () => widget.onOpenConsultationsFilter('All'),
@@ -922,6 +1065,7 @@ class _StatCard extends StatelessWidget {
 class _QuickActionTile extends StatelessWidget {
   final double width;
   final IconData icon;
+  final String? imageAsset;
   final String title;
   final String subtitle;
   final VoidCallback onTap;
@@ -929,6 +1073,7 @@ class _QuickActionTile extends StatelessWidget {
   const _QuickActionTile({
     required this.width,
     required this.icon,
+    this.imageAsset,
     required this.title,
     required this.subtitle,
     required this.onTap,
@@ -938,20 +1083,47 @@ class _QuickActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
         width: width,
         padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: AppColors.lightOrange.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(18),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(color: AppColors.softPeach),
+          boxShadow: AppTheme.softShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: AppColors.primaryOrange, size: 22),
-            const SizedBox(height: 8),
+            Row(
+              children: [
+                if (imageAsset != null)
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: Image.asset(
+                      imageAsset!,
+                      width: 36,
+                      height: 36,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => CircleAvatar(
+                        radius: 18,
+                        backgroundColor: AppColors.lightOrange,
+                        child: Icon(icon, color: AppColors.primaryOrange, size: 19),
+                      ),
+                    ),
+                  )
+                else
+                  CircleAvatar(
+                    radius: 18,
+                    backgroundColor: AppColors.lightOrange,
+                    child: Icon(icon, color: AppColors.primaryOrange, size: 19),
+                  ),
+                const Spacer(),
+                Icon(icon, color: AppColors.primaryOrange, size: 18),
+              ],
+            ),
+            const SizedBox(height: 10),
             Text(
               title,
               maxLines: 1,

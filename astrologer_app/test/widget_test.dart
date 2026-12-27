@@ -432,7 +432,7 @@ void main() {
 
     await tester.tap(find.text('Skip'));
     await tester.pumpAndSettle();
-    expect(find.text('Acharya Partner Log In'), findsOneWidget);
+    expect(find.text('Acharya Partner\nLog In'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField).first, '9876540001');
     await tester.enterText(find.byType(TextFormField).last, 'wrongpass');

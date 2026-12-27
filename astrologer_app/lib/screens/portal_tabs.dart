@@ -64,40 +64,35 @@ class _ConsultationsTabState extends State<ConsultationsTab> {
       return true;
     }).toList();
 
-    return RefreshIndicator(
-      color: AppColors.primaryOrange,
-      onRefresh: state.loadPortalData,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Consultations',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-                ),
-              ),
-              const SizedBox(width: 8),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        color: AppColors.primaryOrange,
+        onRefresh: state.loadPortalData,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            _PortalTopHeader(
+              title: 'Consultations',
+              subtitle: 'Real-time call, video & live chat requests',
+              trailing: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
-                  color: AppColors.lightOrange,
+                  color: Colors.white.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.4)),
                 ),
                 child: Text(
                   '${items.length} sessions',
                   style: const TextStyle(
-                    color: AppColors.primaryOrange,
-                    fontWeight: FontWeight.w700,
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
                     fontSize: 12,
                   ),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 12),
           TextField(
             onChanged: (v) => setState(() => _search = v.trim()),
             decoration: const InputDecoration(
@@ -277,6 +272,7 @@ class _ConsultationsTabState extends State<ConsultationsTab> {
             }),
         ],
       ),
+      ),
     );
   }
 }
@@ -300,22 +296,19 @@ class _CustomersTabState extends State<CustomersTab> {
           c.pob.toLowerCase().contains(_query.toLowerCase());
     }).toList();
 
-    return RefreshIndicator(
-      color: AppColors.primaryOrange,
-      onRefresh: state.loadPortalData,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        children: [
-          const Text(
-            'Customers & Charts',
-            style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Authorized seeker birth details, consultation history, and reviews.',
-            style: TextStyle(color: AppColors.textSecondary, fontSize: 13),
-          ),
-          const SizedBox(height: 12),
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        color: AppColors.primaryOrange,
+        onRefresh: state.loadPortalData,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            const _PortalTopHeader(
+              title: 'Customers & Charts',
+              subtitle: 'Authorized seeker birth details, history & reviews.',
+            ),
+            const SizedBox(height: 12),
           TextField(
             onChanged: (v) => setState(() => _query = v.trim()),
             decoration: const InputDecoration(
@@ -419,6 +412,7 @@ class _CustomersTabState extends State<CustomersTab> {
               );
             }),
         ],
+      ),
       ),
     );
   }
@@ -590,38 +584,34 @@ class _EarningsTabState extends State<EarningsTab> {
     final e = state.earnings;
     final astro = state.profile;
 
-    return RefreshIndicator(
-      color: AppColors.primaryOrange,
-      onRefresh: state.loadPortalData,
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 24),
-        children: [
-          Row(
-            children: [
-              const Expanded(
-                child: Text(
-                  'Earnings & Payouts',
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 22, fontWeight: FontWeight.w900),
-                ),
-              ),
-              const SizedBox(width: 8),
-              TextButton.icon(
+    return SafeArea(
+      bottom: false,
+      child: RefreshIndicator(
+        color: AppColors.primaryOrange,
+        onRefresh: state.loadPortalData,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+          children: [
+            _PortalTopHeader(
+              title: 'Earnings & Payouts',
+              subtitle: 'Commission breakdown & bank withdrawals',
+              trailing: TextButton.icon(
                 onPressed: () => Navigator.of(context).push(
                   MaterialPageRoute(builder: (_) => const AnalyticsReportScreen()),
                 ),
-                icon: const Icon(Icons.bar_chart_rounded, color: AppColors.primaryOrange),
+                style: TextButton.styleFrom(
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                ),
+                icon: const Icon(Icons.bar_chart_rounded, color: Colors.white, size: 17),
                 label: const Text(
                   'Analytics',
-                  style: TextStyle(
-                    color: AppColors.primaryOrange,
-                    fontWeight: FontWeight.w800,
-                  ),
+                  style: TextStyle(color: Colors.white, fontWeight: FontWeight.w800, fontSize: 12),
                 ),
               ),
-            ],
-          ),
-          const SizedBox(height: 12),
+            ),
+            const SizedBox(height: 12),
           Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
@@ -858,6 +848,7 @@ class _EarningsTabState extends State<EarningsTab> {
                   ),
                 )),
         ],
+      ),
       ),
     );
   }
@@ -1161,9 +1152,16 @@ class ProfileSettingsTab extends StatelessWidget {
     final astro = state.profile;
     if (astro == null) return const SizedBox.shrink();
 
-    return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
-      children: [
+    return SafeArea(
+      bottom: false,
+      child: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+        children: [
+          const _PortalTopHeader(
+            title: 'Acharya Profile',
+            subtitle: 'Pricing, KYC documents, bank details & alerts',
+          ),
+          const SizedBox(height: 12),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
@@ -1334,6 +1332,7 @@ class ProfileSettingsTab extends StatelessWidget {
           label: const Text('Log Out', style: TextStyle(fontWeight: FontWeight.w800)),
         ),
       ],
+      ),
     );
   }
 
@@ -1505,6 +1504,100 @@ class _EmptyStateBox extends StatelessWidget {
             subtitle,
             textAlign: TextAlign.center,
             style: const TextStyle(color: AppColors.textSecondary, fontSize: 12.5),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PortalTopHeader extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+
+  const _PortalTopHeader({
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: AppTheme.brandGradient,
+        borderRadius: BorderRadius.circular(24),
+        boxShadow: AppTheme.softShadow,
+      ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            right: -18,
+            top: -22,
+            child: IgnorePointer(
+              child: Opacity(
+                opacity: 0.16,
+                child: Image.asset(
+                  'assets/images/auth/02-zodiac-wheel.png',
+                  width: 96,
+                  height: 96,
+                  fit: BoxFit.contain,
+                ),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                padding: const EdgeInsets.all(3),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: Colors.white.withValues(alpha: 0.2),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.45)),
+                ),
+                child: Image.asset(
+                  'assets/images/auth/01-swami-astro-brand-logo.png',
+                  fit: BoxFit.contain,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 19,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: Colors.white.withValues(alpha: 0.9),
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              if (trailing != null) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
+            ],
           ),
         ],
       ),
