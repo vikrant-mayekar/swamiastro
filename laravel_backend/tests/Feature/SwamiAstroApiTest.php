@@ -268,4 +268,180 @@ class SwamiAstroApiTest extends TestCase
             ->assertJsonPath('wallet_balance', 370)
             ->assertJsonPath('consultation.call_state', 'ended');
     }
+
+    public function test_astrologer_app_registration_kyc_sync_and_payout_flow(): void
+    {
+        $this->seed();
+
+        // 1. New Astrologer registration creates unapproved account & blocks going online
+        $regRes = $this->postJson('/api/v1/astrologer/auth/register', [
+            'name' => 'Acharya Vikramaditya',
+            'phone' => '9876501122',
+            'email' => 'vikram.acharya@swamiastro.in',
+            'password' => 'acharya123',
+            'otp' => '1234',
+            'dob' => '05 Mar 1982',
+            'gender' => 'Male',
+            'city' => 'Ujjain, Madhya Pradesh',
+            'languages' => ['Hindi', 'Sanskrit', 'English'],
+            'specializations' => ['Vedic Astrology', 'Vastu'],
+            'experience_years' => 14,
+            'bio' => 'Traditional Ujjain Vedic astrologer with 14 years of Panchang and Muhurat guidance.',
+            'price_per_min' => 30,
+            'call_rate_per_minute' => 45,
+            'video_price_per_min' => 60,
+            'gov_id_number' => 'AADHAAR-9900-1122',
+            'pan_number' => 'ABCDE5566G',
+            'bank_account_name' => 'Vikramaditya Joshi',
+            'bank_account_number' => '5010099887766',
+            'bank_ifsc' => 'HDFC0001234',
+            'gov_id_doc_base64' => base64_encode('GOV_ID_SAMPLE'),
+            'cert_doc_base64' => base64_encode('CERT_SAMPLE'),
+        ])->assertCreated()
+            ->assertJsonPath('user.role', 'astrologer')
+            ->assertJsonPath('astrologer.verification_status', 'under_review');
+
+        $newAstroToken = $regRes->json('token');
+        $newAstroId = $regRes->json('astrologer.id');
+
+        $this->withToken($newAstroToken)
+            ->postJson('/api/v1/astrologer/availability', ['availability_state' => 'online'])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'VERIFICATION_REQUIRED');
+
+        $this->withToken($newAstroToken)
+            ->postJson('/api/v1/astrologer/verification/resubmit', [
+                'gov_id_number' => 'AADHAAR-9900-1123',
+            ])
+            ->assertOk()
+            ->assertJsonPath('astrologer.verification_status', 'under_review');
+
+        // Customer login & attempt to call unapproved astrologer fails
+        $custToken = $this->postJson('/api/v1/auth/login', [
+            'phone' => '9876543210',
+            'password' => 'password123',
+        ])->assertOk()->json('token');
+
+        $this->withToken($custToken)
+            ->postJson('/api/v1/consultations/start', [
+                'astrologer_id' => $newAstroId,
+                'mode' => 'chat',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'ASTROLOGER_UNAVAILABLE');
+
+        // Customer cannot use Astrologer App login or portal APIs
+        $this->postJson('/api/v1/astrologer/auth/login', [
+            'phone' => '9876543210',
+            'password' => 'password123',
+        ])->assertStatus(403);
+
+        app('auth')->forgetGuards();
+        $this->withToken($custToken)
+            ->getJson('/api/v1/astrologer/dashboard')
+            ->assertStatus(403);
+
+        // 2. Seeded verified Astrologer (Acharya Meera Sharma - 9876540001) logs in
+        $astroLogin = $this->postJson('/api/v1/astrologer/auth/login', [
+            'phone' => '9876540001',
+            'password' => 'password123',
+        ])->assertOk()
+            ->assertJsonPath('user.role', 'astrologer')
+            ->assertJsonPath('astrologer.verification_status', 'approved');
+
+        $astroToken = $astroLogin->json('token');
+        $meeraId = $astroLogin->json('astrologer.id');
+
+        // Availability sync: Busy blocks customer call, Online enables it
+        app('auth')->forgetGuards();
+        $this->withToken($astroToken)
+            ->postJson('/api/v1/astrologer/availability', ['availability_state' => 'busy'])
+            ->assertOk()
+            ->assertJsonPath('astrologer.is_available', false);
+
+        app('auth')->forgetGuards();
+        $this->withToken($custToken)
+            ->postJson('/api/v1/consultations/start', [
+                'astrologer_id' => $meeraId,
+                'mode' => 'call',
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('code', 'ASTROLOGER_UNAVAILABLE');
+
+        app('auth')->forgetGuards();
+        $this->withToken($astroToken)
+            ->postJson('/api/v1/astrologer/availability', ['availability_state' => 'online'])
+            ->assertOk()
+            ->assertJsonPath('astrologer.availability_state', 'online')
+            ->assertJsonPath('astrologer.is_available', true);
+
+        // Customer initiates Audio Call (40/min for Meera)
+        app('auth')->forgetGuards();
+        $callStart = $this->withToken($custToken)
+            ->postJson('/api/v1/consultations/start', [
+                'astrologer_id' => $meeraId,
+                'mode' => 'call',
+            ])
+            ->assertCreated();
+
+        $callId = $callStart->json('consultation.id');
+
+        // Astrologer sees ringing call, accepts -> switches to in_consultation -> ends with 5 mins (gross 200)
+        app('auth')->forgetGuards();
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/astrologer/consultations')
+            ->assertOk()
+            ->assertJsonPath('consultations.0.id', $callId);
+
+        $this->withToken($astroToken)
+            ->postJson("/api/v1/astrologer/consultations/{$callId}/accept")
+            ->assertOk()
+            ->assertJsonPath('consultation.call_state', 'connected');
+
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/astrologer/me')
+            ->assertOk()
+            ->assertJsonPath('astrologer.availability_state', 'in_consultation');
+
+        $this->withToken($astroToken)
+            ->postJson("/api/v1/astrologer/consultations/{$callId}/end", ['duration_mins' => 5])
+            ->assertOk()
+            ->assertJsonPath('cost', 200)
+            ->assertJsonPath('wallet_balance', 250);
+
+        // Astrologer availability restored to online automatically
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/astrologer/me')
+            ->assertOk()
+            ->assertJsonPath('astrologer.availability_state', 'online');
+
+        // Verify commission-split earnings (Seeded ₹180 + Call ₹200 = ₹380 gross; 25% commission => ₹285 net)
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/astrologer/earnings')
+            ->assertOk()
+            ->assertJsonPath('summary.total_gross_earnings', 380)
+            ->assertJsonPath('summary.platform_commission', 95)
+            ->assertJsonPath('summary.total_net_earnings', 285)
+            ->assertJsonPath('summary.available_payout_balance', 285);
+
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/astrologer/customers')
+            ->assertOk()
+            ->assertJsonPath('customers.0.name', 'Aarav Sharma');
+
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/astrologer/analytics')
+            ->assertOk()
+            ->assertJsonPath('overview.completed_consultations', 2);
+
+        // Over-withdrawal blocked, valid withdrawal accepted
+        $this->withToken($astroToken)
+            ->postJson('/api/v1/astrologer/payouts', ['amount' => 500])
+            ->assertStatus(422);
+
+        $this->withToken($astroToken)
+            ->postJson('/api/v1/astrologer/payouts', ['amount' => 200])
+            ->assertCreated()
+            ->assertJsonPath('summary.available_payout_balance', 85);
+    }
 }

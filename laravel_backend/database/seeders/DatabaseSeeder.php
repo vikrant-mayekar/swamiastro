@@ -24,6 +24,7 @@ class DatabaseSeeder extends Seeder
         $user = User::updateOrCreate(
             ['phone' => '9876543210'],
             [
+                'role' => 'customer',
                 'name' => 'Aarav Sharma',
                 'email' => 'aarav.sharma@swamiastro.in',
                 'password' => Hash::make('password123'),
@@ -35,6 +36,25 @@ class DatabaseSeeder extends Seeder
                 'language' => 'en',
                 'theme_color' => '#F57C00',
                 'wallet_balance' => 450,
+                'has_daily_pass' => false,
+            ]
+        );
+
+        $astroUser = User::updateOrCreate(
+            ['phone' => '9876540001'],
+            [
+                'role' => 'astrologer',
+                'name' => 'Acharya Meera Sharma',
+                'email' => 'meera.acharya@swamiastro.in',
+                'password' => Hash::make('password123'),
+                'gender' => 'Female',
+                'dob' => '19 Nov 1986',
+                'tob' => '06:15 AM',
+                'pob' => 'Varanasi, Uttar Pradesh',
+                'rashi_id' => 'scorpio',
+                'language' => 'en',
+                'theme_color' => '#F05A00',
+                'wallet_balance' => 0,
                 'has_daily_pass' => false,
             ]
         );
@@ -76,13 +96,16 @@ class DatabaseSeeder extends Seeder
 
             $isFemale = str_starts_with($name, 'Ms.') || in_array($name, ['Priscilla Jaskolski', 'Glenda Olson', 'Lucinda Orn', 'Novella Grant', 'Berneice VonRueden', 'Acharya Meera Sharma'], true);
 
+            $isMeera = $slug === 'acharya-meera-sharma';
+
             $createdAstros[] = Astrologer::updateOrCreate(
                 ['slug' => $slug],
                 [
-                    'user_id' => null,
+                    'user_id' => $isMeera ? $astroUser->id : null,
                     'avatar_url' => null,
                     'name' => $name,
                     'title' => $specs[0].' Expert',
+                    'city' => $isMeera ? 'Varanasi, Uttar Pradesh' : 'Jaipur, Rajasthan',
                     'experience_years' => $exp,
                     'specializations' => $specs,
                     'languages' => $langs,
@@ -92,10 +115,14 @@ class DatabaseSeeder extends Seeder
                     'price_per_min' => $chatRate,
                     'call_rate_per_minute' => $callRate,
                     'video_price_per_min' => $videoRate,
+                    'commission_rate' => 25,
                     'online' => (bool) $online,
                     'is_available' => (bool) $available,
+                    'availability_state' => $online ? 'online' : 'offline',
                     'status_text' => $online ? 'Online' : 'Offline',
                     'verified' => (bool) $verified,
+                    'verification_status' => 'approved',
+                    'verification_note' => 'Verified Acharya on Swami Astro.',
                     'is_celebrity' => $rating >= 4.7,
                     'modes' => ['chat', 'call', 'video'],
                     'bio' => $bio,
@@ -110,6 +137,11 @@ class DatabaseSeeder extends Seeder
                         'hasBeard' => !$isFemale && ($id % 2 === 1),
                     ],
                     'next_available' => $online ? 'Available Now' : 'Back Soon',
+                    'gov_id_number' => $isMeera ? 'AADHAAR-8841-2201' : null,
+                    'pan_number' => $isMeera ? 'ABCDE1234F' : null,
+                    'bank_account_name' => $isMeera ? 'Meera Sharma' : null,
+                    'bank_account_number' => $isMeera ? '50100489214521' : null,
+                    'bank_ifsc' => $isMeera ? 'SBIN0001234' : null,
                 ]
             );
         }

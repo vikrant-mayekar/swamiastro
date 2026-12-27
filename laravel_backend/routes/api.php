@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\AccountController;
 use App\Http\Controllers\Api\AstroController;
+use App\Http\Controllers\Api\AstrologerAuthController;
+use App\Http\Controllers\Api\AstrologerPortalController;
 use App\Http\Controllers\Api\AstrologerWorkspaceController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\ConsultationController;
@@ -12,12 +14,19 @@ use Illuminate\Support\Facades\Route;
 Route::prefix('v1')->group(function () {
     Route::get('/health', fn () => response()->json(['status' => 'ok', 'app' => 'Swami Astro API']));
 
-    // Public Auth Routes
+    // Public Customer Auth Routes
     Route::post('/auth/send-otp', [AuthController::class, 'sendOtp']);
     Route::post('/auth/verify-otp', [AuthController::class, 'verifyOtp']);
     Route::post('/auth/login', [AuthController::class, 'login']);
     Route::post('/auth/register', [AuthController::class, 'register']);
     Route::post('/auth/forgot-password', [AuthController::class, 'forgotPassword']);
+
+    // Public Astrologer Auth Routes (Acharya App)
+    Route::post('/astrologer/auth/send-otp', [AstrologerAuthController::class, 'sendOtp']);
+    Route::post('/astrologer/auth/verify-otp', [AstrologerAuthController::class, 'verifyOtp']);
+    Route::post('/astrologer/auth/login', [AstrologerAuthController::class, 'login']);
+    Route::post('/astrologer/auth/register', [AstrologerAuthController::class, 'register']);
+    Route::get('/astrologer/docs/{filename}', [AstrologerPortalController::class, 'docMedia']);
 
     // Public Discovery Routes
     Route::get('/horoscopes', [AstroController::class, 'horoscopes']);
@@ -63,6 +72,17 @@ Route::prefix('v1')->group(function () {
         Route::post('/astrologer/consultations/{id}/message', [AstrologerWorkspaceController::class, 'sendMessage']);
         Route::post('/astrologer/consultations/{id}/typing', [AstrologerWorkspaceController::class, 'typing']);
         Route::post('/astrologer/consultations/{id}/end', [AstrologerWorkspaceController::class, 'end']);
+
+        // Astrologer App Portal & KYC Routes
+        Route::get('/astrologer/me', [AstrologerAuthController::class, 'me']);
+        Route::post('/astrologer/verification/resubmit', [AstrologerAuthController::class, 'resubmitVerification']);
+        Route::post('/astrologer/availability', [AstrologerPortalController::class, 'updateAvailability']);
+        Route::get('/astrologer/dashboard', [AstrologerPortalController::class, 'dashboard']);
+        Route::get('/astrologer/customers', [AstrologerPortalController::class, 'customers']);
+        Route::get('/astrologer/earnings', [AstrologerPortalController::class, 'earnings']);
+        Route::post('/astrologer/payouts', [AstrologerPortalController::class, 'requestPayout']);
+        Route::get('/astrologer/analytics', [AstrologerPortalController::class, 'analytics']);
+        Route::put('/astrologer/profile', [AstrologerPortalController::class, 'updateProfile']);
 
         Route::get('/bookings', [ConsultationController::class, 'bookings']);
         Route::post('/bookings', [ConsultationController::class, 'createBooking']);

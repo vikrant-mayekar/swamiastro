@@ -68,11 +68,11 @@ class ConsultationController extends Controller
         $user = $request->user();
         $astro = Astrologer::findOrFail($data['astrologer_id']);
 
-        if ($data['mode'] !== 'chat' && (!$astro->online || !$astro->is_available)) {
+        if ($astro->verification_status !== 'approved' || ($data['mode'] !== 'chat' && (!$astro->online || !$astro->is_available))) {
             return response()->json([
                 'success' => false,
                 'code' => 'ASTROLOGER_UNAVAILABLE',
-                'message' => "{$astro->name} is currently offline or busy on another call.",
+                'message' => "{$astro->name} is currently offline, unverified, or busy on another call.",
             ], 422);
         }
 
