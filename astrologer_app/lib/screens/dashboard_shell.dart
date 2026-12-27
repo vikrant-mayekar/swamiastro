@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:swami_astro_acharya/models/astrologer_models.dart';
+import 'package:swami_astro_acharya/screens/admin_screens.dart';
 import 'package:swami_astro_acharya/screens/portal_tabs.dart';
 import 'package:swami_astro_acharya/state/astrologer_state.dart';
 import 'package:swami_astro_acharya/theme/app_theme.dart';
@@ -27,6 +28,10 @@ class _AstrologerDashboardShellState extends State<AstrologerDashboardShell> {
   @override
   Widget build(BuildContext context) {
     final state = context.watch<AstrologerState>();
+    if (state.isPureAdmin) {
+      return const AdminControlCenter(embedded: true);
+    }
+
     final pendingIncoming = state.pendingIncomingSession;
 
     final tabs = [
@@ -483,6 +488,35 @@ class _AstrologerHomeTabState extends State<AstrologerHomeTab> {
                     ],
                   ),
                 ),
+                if (state.hasAnyAdminAccess) ...[
+                  Material(
+                    color: Colors.white,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                      side: const BorderSide(color: AppColors.primaryOrange, width: 1.4),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: ListTile(
+                      leading: const CircleAvatar(
+                        backgroundColor: AppColors.lightOrange,
+                        child: Icon(Icons.admin_panel_settings_rounded, color: AppColors.primaryOrange),
+                      ),
+                      title: const Text(
+                        'Admin Control Center (RBAC)',
+                        style: TextStyle(fontWeight: FontWeight.w800),
+                      ),
+                      subtitle: Text(
+                        '${state.permissions.length} permission(s) granted • Open Admin Desk',
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                      trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 16, color: AppColors.primaryOrange),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const AdminControlCenter(embedded: false)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 const Text(
                   'Dashboard Metrics',
                   style: TextStyle(fontSize: 17, fontWeight: FontWeight.w900),

@@ -641,4 +641,351 @@ void main() {
     expect(find.text('Authorized Seeker Birth Details'), findsOneWidget);
     expect(find.text('DOB: 14 Aug 1996'), findsOneWidget);
   });
+
+  testWidgets('Super Admin login unlocks all Admin Control Center modules & KYC/RBAC workflows',
+      (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    var kycStatus = 'under_review';
+    var payoutStatus = 'Processing';
+    final customRoles = <Map<String, dynamic>>[
+      {
+        'id': 1,
+        'slug': 'super_admin',
+        'name': 'Super Admin',
+        'description': 'Full platform access',
+        'is_system': true,
+        'users_count': 1,
+        'permissions': [
+          {'id': 1, 'slug': 'admin.dashboard.view', 'name': 'View Admin Overview', 'group': 'analytics'},
+        ],
+      },
+      {
+        'id': 2,
+        'slug': 'kyc_reviewer',
+        'name': 'KYC Reviewer',
+        'description': 'Review KYC',
+        'is_system': true,
+        'users_count': 1,
+        'permissions': [
+          {'id': 2, 'slug': 'astrologers.kyc.review', 'name': 'Review KYC', 'group': 'kyc'},
+        ],
+      },
+    ];
+
+    final adminClient = MockClient((http.Request req) async {
+      final p = req.url.path;
+      if (p.endsWith('/astrologer/auth/login')) {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'token': 'admin-tok',
+            'user': {'id': 9, 'role': 'super_admin', 'name': 'Swami Super Admin', 'phone': '9000000001'},
+            'astrologer': null,
+            'roles': ['super_admin'],
+            'permissions': [
+              'admin.dashboard.view',
+              'astrologers.kyc.review',
+              'astrologers.manage',
+              'payouts.manage',
+              'users.manage',
+              'consultations.monitor',
+              'content.manage',
+              'support.manage',
+              'roles.manage',
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/overview')) {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'overview': {
+              'total_users': 12,
+              'total_astrologers': 22,
+              'approved_astrologers': 21,
+              'pending_kyc': kycStatus == 'under_review' ? 1 : 0,
+              'online_astrologers': 16,
+              'live_consultations': 1,
+              'completed_consultations': 4,
+              'gross_revenue': 2400,
+              'platform_commission_revenue': 600,
+              'pending_payout_count': payoutStatus == 'Processing' ? 1 : 0,
+              'pending_payout_amount': payoutStatus == 'Processing' ? 200 : 0,
+              'open_tickets': 1,
+              'unanswered_questions': 1,
+              'mall_orders_count': 3,
+            },
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/astrologers')) {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'astrologers': [
+              {
+                'id': 22,
+                'name': 'Acharya Devraj',
+                'title': 'Vedic Acharya',
+                'city': 'Haridwar',
+                'experience_years': 11,
+                'specializations': ['Vedic Astrology'],
+                'languages': ['Hindi'],
+                'rating': 5.0,
+                'reviews_count': 0,
+                'consultations_count': 0,
+                'price_per_min': 25,
+                'call_rate_per_minute': 40,
+                'video_price_per_min': 55,
+                'commission_rate': 25,
+                'online': false,
+                'is_available': false,
+                'availability_state': 'offline',
+                'status_text': 'Offline',
+                'verified': kycStatus == 'approved',
+                'verification_status': kycStatus,
+                'bio': 'Traditional scholar',
+                'gov_id_number': 'AADHAAR-1122',
+                'pan_number': 'XYZAB1234K',
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/astrologers/22/verify')) {
+        kycStatus = 'approved';
+        return http.Response(
+          jsonEncode({'success': true, 'message': 'Astrologer verification set to approved.'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/payouts')) {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'payouts': [
+              {
+                'id': 10,
+                'payout_code': 'PAY-ADM01',
+                'net_amount': 200,
+                'commission_amount': 67,
+                'bank_summary': 'Meera • SBIN0001234',
+                'status': payoutStatus,
+                'astrologer': {'name': 'Acharya Meera Sharma'},
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/payouts/10/process')) {
+        payoutStatus = 'Settled';
+        return http.Response(
+          jsonEncode({'success': true, 'message': 'Payout PAY-ADM01 marked as Settled.'}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/users')) {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'users': [
+              {
+                'id': 1,
+                'name': 'Aarav Sharma',
+                'phone': '9876543210',
+                'email': 'aarav@swamiastro.in',
+                'role': 'customer',
+                'wallet_balance': 450,
+                'is_suspended': false,
+                'rbac_roles': [],
+                'effective_permissions': [],
+              },
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/consultations')) {
+        return http.Response(
+          jsonEncode({'success': true, 'consultations': [], 'bookings': [], 'orders': []}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/content')) {
+        return http.Response(
+          jsonEncode({'success': true, 'blogs': [], 'mall_items': []}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/support')) {
+        return http.Response(
+          jsonEncode({'success': true, 'questions': [], 'tickets': []}),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/roles')) {
+        if (req.method == 'POST') {
+          final body = jsonDecode(req.body) as Map<String, dynamic>;
+          customRoles.add({
+            'id': 3,
+            'slug': 'qa_moderator',
+            'name': body['name'],
+            'description': body['description'] ?? '',
+            'is_system': false,
+            'users_count': 0,
+            'permissions': [
+              {'id': 1, 'slug': 'admin.dashboard.view', 'name': 'View Admin Overview', 'group': 'analytics'},
+            ],
+          });
+          return http.Response(
+            jsonEncode({'success': true, 'role': customRoles.last}),
+            201,
+            headers: {'content-type': 'application/json; charset=utf-8'},
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'roles': customRoles,
+            'permissions': [
+              {'id': 1, 'slug': 'admin.dashboard.view', 'name': 'View Admin Overview', 'group': 'analytics'},
+              {'id': 2, 'slug': 'astrologers.kyc.review', 'name': 'Approve KYC', 'group': 'kyc'},
+            ],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      return http.Response(jsonEncode({'success': true}), 200);
+    });
+
+    final client = ApiClient(initialBaseUrl: 'https://test.local/api/v1', httpClient: adminClient);
+    final state = AstrologerState(
+      apiClient: client,
+      rtcService: AstrologerRtcService(api: client, bridge: _FakeRtcBridge()),
+    );
+
+    await tester.pumpWidget(
+      SwamiAstroAcharyaApp(testState: state, initialStage: AcharyaAuthStage.login),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('Sign In as Super Admin'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Sign In as Super Admin'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Admin Control Center'), findsOneWidget);
+    expect(find.text('₹2400'), findsOneWidget);
+    expect(find.text('KYC & Acharyas'), findsWidgets);
+    expect(find.text('Payouts'), findsWidgets);
+    expect(find.text('Roles & RBAC'), findsWidgets);
+
+    // Open KYC & Acharyas -> Approve Acharya Devraj
+    await tester.ensureVisible(find.text('KYC & Acharyas').first);
+    await tester.tap(find.text('KYC & Acharyas').first);
+    await tester.pumpAndSettle();
+    expect(find.text('Acharya Devraj'), findsOneWidget);
+    await tester.tap(find.text('Approve KYC'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(ElevatedButton, 'Approve KYC').last);
+    await tester.pumpAndSettle();
+    expect(kycStatus, 'approved');
+
+    // Open Payouts -> Settle Payout
+    await tester.ensureVisible(find.text('Payouts').first);
+    await tester.tap(find.text('Payouts').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Settle Payout'));
+    await tester.pumpAndSettle();
+    expect(payoutStatus, 'Settled');
+
+    // Open Roles & RBAC -> Create Custom Role
+    await tester.ensureVisible(find.text('Roles & RBAC').first);
+    await tester.tap(find.text('Roles & RBAC').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('New Role'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).first, 'QA Moderator');
+    await tester.tap(find.text('Create Role'));
+    await tester.pumpAndSettle();
+    expect(find.text('QA Moderator'), findsOneWidget);
+  });
+
+  testWidgets('Restricted RBAC staff only sees permitted Admin modules', (WidgetTester tester) async {
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    final kycClient = MockClient((http.Request req) async {
+      final p = req.url.path;
+      if (p.endsWith('/astrologer/auth/login')) {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'token': 'kyc-tok',
+            'user': {'id': 10, 'role': 'admin', 'name': 'Rohan KYC Reviewer', 'phone': '9000000002'},
+            'astrologer': null,
+            'roles': ['kyc_reviewer'],
+            'permissions': ['admin.dashboard.view', 'astrologers.kyc.review'],
+          }),
+          200,
+          headers: {'content-type': 'application/json; charset=utf-8'},
+        );
+      }
+      if (p.endsWith('/admin/overview')) {
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'overview': {'total_users': 5, 'pending_kyc': 1, 'total_astrologers': 21, 'online_astrologers': 10},
+          }),
+          200,
+        );
+      }
+      if (p.endsWith('/admin/astrologers')) {
+        return http.Response(jsonEncode({'success': true, 'astrologers': []}), 200);
+      }
+      return http.Response(jsonEncode({'success': true}), 200);
+    });
+
+    final client = ApiClient(initialBaseUrl: 'https://test.local/api/v1', httpClient: kycClient);
+    final state = AstrologerState(
+      apiClient: client,
+      rtcService: AstrologerRtcService(api: client, bridge: _FakeRtcBridge()),
+    );
+
+    await tester.pumpWidget(
+      SwamiAstroAcharyaApp(testState: state, initialStage: AcharyaAuthStage.login),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.ensureVisible(find.text('KYC Reviewer'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('KYC Reviewer'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Admin Control Center'), findsOneWidget);
+    expect(find.text('KYC & Acharyas'), findsWidgets);
+    expect(find.text('Payouts'), findsNothing);
+    expect(find.text('Roles & RBAC'), findsNothing);
+    expect(find.text('Users & Wallets'), findsNothing);
+  });
 }

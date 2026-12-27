@@ -444,4 +444,160 @@ class SwamiAstroApiTest extends TestCase
             ->assertCreated()
             ->assertJsonPath('summary.available_payout_balance', 85);
     }
+
+    public function test_admin_roles_permissions_and_full_management_flow(): void
+    {
+        $this->seed();
+
+        // 1. Standard Acharya (no admin role) cannot access admin endpoints
+        $astroToken = $this->postJson('/api/v1/astrologer/auth/login', [
+            'phone' => '9876540001',
+            'password' => 'password123',
+        ])->assertOk()
+            ->assertJsonCount(0, 'permissions')
+            ->json('token');
+
+        app('auth')->forgetGuards();
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/admin/overview')
+            ->assertStatus(403);
+
+        // 2. KYC Reviewer (limited RBAC role) can verify KYC & view overview, but CANNOT manage payouts or roles
+        $kycRes = $this->postJson('/api/v1/astrologer/auth/login', [
+            'phone' => '9000000002',
+            'password' => 'password123',
+        ])->assertOk()
+            ->assertJsonPath('roles.0', 'kyc_reviewer');
+        $kycToken = $kycRes->json('token');
+
+        app('auth')->forgetGuards();
+        $this->withToken($kycToken)
+            ->getJson('/api/v1/admin/overview')
+            ->assertOk();
+
+        app('auth')->forgetGuards();
+        $this->withToken($kycToken)
+            ->getJson('/api/v1/admin/payouts')
+            ->assertStatus(403);
+
+        app('auth')->forgetGuards();
+        $this->withToken($kycToken)
+            ->getJson('/api/v1/admin/roles')
+            ->assertStatus(403);
+
+        // Register a pending astrologer and let KYC Reviewer approve them
+        $pendingReg = $this->postJson('/api/v1/astrologer/auth/register', [
+            'name' => 'Acharya Devraj',
+            'phone' => '9876509988',
+            'email' => 'devraj@swamiastro.in',
+            'password' => 'secret123',
+            'dob' => '10 Feb 1985',
+            'gender' => 'Male',
+            'city' => 'Haridwar',
+            'languages' => ['Hindi', 'Sanskrit'],
+            'specializations' => ['Vedic Astrology'],
+            'experience_years' => 11,
+            'bio' => 'Vedic scholar from Haridwar specializing in Muhurat and Prashna.',
+            'price_per_min' => 25,
+            'call_rate_per_minute' => 40,
+            'video_price_per_min' => 55,
+            'gov_id_number' => 'AADHAAR-1122-3344',
+            'pan_number' => 'XYZAB1234K',
+            'bank_account_name' => 'Devraj Sharma',
+            'bank_account_number' => '100200300400',
+            'bank_ifsc' => 'SBIN0004321',
+        ])->assertCreated();
+        $pendingAstroId = $pendingReg->json('astrologer.id');
+
+        app('auth')->forgetGuards();
+        $this->withToken($kycToken)
+            ->postJson("/api/v1/admin/astrologers/{$pendingAstroId}/verify", [
+                'verification_status' => 'approved',
+                'verification_note' => 'Verified by Rohan KYC Desk',
+            ])
+            ->assertOk()
+            ->assertJsonPath('astrologer.verification_status', 'approved')
+            ->assertJsonPath('astrologer.verified', true);
+
+        // 3. Super Admin logs in and exercises Finance, Users, Content, Support & RBAC creation/assignment
+        $adminLogin = $this->postJson('/api/v1/astrologer/auth/login', [
+            'phone' => '9000000001',
+            'password' => 'password123',
+        ])->assertOk()
+            ->assertJsonPath('user.role', 'super_admin')
+            ->assertJsonPath('roles.0', 'super_admin');
+        $adminToken = $adminLogin->json('token');
+
+        // Adjust astrologer commission & rate
+        app('auth')->forgetGuards();
+        $this->withToken($adminToken)
+            ->putJson("/api/v1/admin/astrologers/{$pendingAstroId}/settings", [
+                'commission_rate' => 20,
+                'call_rate_per_minute' => 50,
+            ])
+            ->assertOk()
+            ->assertJsonPath('astrologer.commission_rate', 20);
+
+        // Create a custom role & assign it to Acharya Meera Sharma (#21)
+        app('auth')->forgetGuards();
+        $customRole = $this->withToken($adminToken)
+            ->postJson('/api/v1/admin/roles', [
+                'name' => 'Payout Auditor',
+                'description' => 'Audit and settle astrologer payouts.',
+                'permission_slugs' => ['admin.dashboard.view', 'payouts.manage'],
+            ])
+            ->assertCreated();
+        $roleSlug = $customRole->json('role.slug');
+
+        $meeraUser = \App\Models\User::where('phone', '9876540001')->firstOrFail();
+        app('auth')->forgetGuards();
+        $this->withToken($adminToken)
+            ->postJson("/api/v1/admin/users/{$meeraUser->id}/roles", [
+                'role_slugs' => [$roleSlug],
+                'allow_permissions' => ['support.manage'],
+            ])
+            ->assertOk()
+            ->assertJsonPath('user_roles.0', $roleSlug);
+
+        // Meera now has payouts.manage + support.manage, still blocked from roles.manage
+        app('auth')->forgetGuards();
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/admin/payouts')
+            ->assertOk();
+
+        app('auth')->forgetGuards();
+        $this->withToken($astroToken)
+            ->getJson('/api/v1/admin/roles')
+            ->assertStatus(403);
+
+        // Super Admin adjusts customer wallet, publishes blog & Astromall item, broadcasts notice
+        $customer = \App\Models\User::where('phone', '9876543210')->firstOrFail();
+        app('auth')->forgetGuards();
+        $this->withToken($adminToken)
+            ->postJson("/api/v1/admin/users/{$customer->id}/wallet", [
+                'amount' => 150,
+                'type' => 'credit',
+                'reason' => 'Festive cashback',
+            ])
+            ->assertOk()
+            ->assertJsonPath('wallet_balance', 600);
+
+        app('auth')->forgetGuards();
+        $this->withToken($adminToken)
+            ->postJson('/api/v1/admin/blogs', [
+                'title' => 'Guru Transit 2027 Guide',
+                'excerpt' => 'Key predictions for all 12 Rashis.',
+                'category' => 'Transits',
+                'body' => 'Jupiter expands career and wisdom houses.',
+            ])
+            ->assertCreated();
+
+        app('auth')->forgetGuards();
+        $this->withToken($adminToken)
+            ->postJson('/api/v1/admin/notifications/broadcast', [
+                'title' => 'Ekadashi Special Puja',
+                'body' => 'Book live Kashi sankalpa today.',
+            ])
+            ->assertCreated();
+    }
 }

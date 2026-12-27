@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:swami_astro_acharya/models/astrologer_models.dart';
+import 'package:swami_astro_acharya/screens/admin_screens.dart';
 import 'package:swami_astro_acharya/screens/consultation_screens.dart';
 import 'package:swami_astro_acharya/state/astrologer_state.dart';
 import 'package:swami_astro_acharya/theme/app_theme.dart';
@@ -1214,6 +1215,15 @@ class ProfileSettingsTab extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        if (state.hasAnyAdminAccess)
+          _ProfileActionTile(
+            icon: Icons.admin_panel_settings_rounded,
+            title: 'Admin Control Center (RBAC)',
+            subtitle: '${state.permissions.length} permission(s) • Roles: ${state.roles.join(', ')}',
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute(builder: (_) => const AdminControlCenter(embedded: false)),
+            ),
+          ),
         _ProfileActionTile(
           icon: Icons.edit_outlined,
           title: 'Edit Profile, Experience & Consultation Pricing',

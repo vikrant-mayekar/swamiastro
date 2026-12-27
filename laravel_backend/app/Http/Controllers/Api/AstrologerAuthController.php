@@ -54,10 +54,19 @@ class AstrologerAuthController extends Controller
         }
 
         $astro = Astrologer::where('user_id', $user->id)->first();
-        if ($user->role !== 'astrologer' || !$astro) {
+        $isStaffOrAdmin = in_array($user->role, ['admin', 'super_admin'], true) || $user->rbacRoles()->exists();
+
+        if ($user->is_suspended) {
             return response()->json([
                 'success' => false,
-                'message' => 'This mobile number belongs to a Customer account. Please register with a separate Acharya number.',
+                'message' => 'This account has been suspended by Swami Astro Admin.',
+            ], 403);
+        }
+
+        if (($user->role !== 'astrologer' || !$astro) && !$isStaffOrAdmin) {
+            return response()->json([
+                'success' => false,
+                'message' => 'This mobile number belongs to a Customer account. Please use an Acharya or Admin account.',
             ], 403);
         }
 
@@ -68,6 +77,8 @@ class AstrologerAuthController extends Controller
             'token' => $token,
             'user' => $user,
             'astrologer' => $astro,
+            'roles' => $user->roleSlugs(),
+            'permissions' => $user->effectivePermissions(),
         ]);
     }
 
@@ -89,10 +100,19 @@ class AstrologerAuthController extends Controller
         }
 
         $astro = Astrologer::where('user_id', $user->id)->first();
-        if ($user->role !== 'astrologer' || !$astro) {
+        $isStaffOrAdmin = in_array($user->role, ['admin', 'super_admin'], true) || $user->rbacRoles()->exists();
+
+        if ($user->is_suspended) {
             return response()->json([
                 'success' => false,
-                'message' => 'Access denied. Please use an approved or registered Astrologer account.',
+                'message' => 'This account has been suspended by Swami Astro Admin.',
+            ], 403);
+        }
+
+        if (($user->role !== 'astrologer' || !$astro) && !$isStaffOrAdmin) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Access denied. Please use a registered Astrologer or Admin account.',
             ], 403);
         }
 
@@ -103,6 +123,8 @@ class AstrologerAuthController extends Controller
             'token' => $token,
             'user' => $user,
             'astrologer' => $astro,
+            'roles' => $user->roleSlugs(),
+            'permissions' => $user->effectivePermissions(),
         ]);
     }
 
@@ -233,6 +255,8 @@ class AstrologerAuthController extends Controller
             'token' => $token,
             'user' => $user,
             'astrologer' => $astro,
+            'roles' => $user->roleSlugs(),
+            'permissions' => $user->effectivePermissions(),
         ], 201);
     }
 
@@ -240,7 +264,9 @@ class AstrologerAuthController extends Controller
     {
         $user = $request->user();
         $astro = Astrologer::where('user_id', $user->id)->first();
-        if ($user->role !== 'astrologer' || !$astro) {
+        $isStaffOrAdmin = in_array($user->role, ['admin', 'super_admin'], true) || $user->rbacRoles()->exists();
+
+        if (($user->role !== 'astrologer' || !$astro) && !$isStaffOrAdmin) {
             return response()->json(['success' => false, 'message' => 'Forbidden'], 403);
         }
 
@@ -248,6 +274,8 @@ class AstrologerAuthController extends Controller
             'success' => true,
             'user' => $user,
             'astrologer' => $astro,
+            'roles' => $user->roleSlugs(),
+            'permissions' => $user->effectivePermissions(),
         ]);
     }
 

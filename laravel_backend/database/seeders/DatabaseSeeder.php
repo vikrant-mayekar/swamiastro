@@ -10,6 +10,8 @@ use App\Models\Booking;
 use App\Models\Consultation;
 use App\Models\Kundli;
 use App\Models\MallItem;
+use App\Models\Permission;
+use App\Models\Role;
 use App\Models\User;
 use App\Models\UserNotification;
 use App\Models\WalletTransaction;
@@ -299,5 +301,103 @@ class DatabaseSeeder extends Seeder
                 'time_label' => '1h ago',
             ]);
         }
+
+        // Seed RBAC Permissions & System Roles
+        $permDefinitions = [
+            ['admin.dashboard.view', 'View Admin Overview', 'analytics'],
+            ['astrologers.kyc.review', 'Approve & Reject Astrologer KYC', 'kyc'],
+            ['astrologers.manage', 'Manage Astrologer Rates & Commission', 'astrologers'],
+            ['payouts.manage', 'Settle & Reject Bank Payouts', 'payouts'],
+            ['users.manage', 'Manage Users, Wallets & Suspensions', 'users'],
+            ['consultations.monitor', 'Monitor Live Sessions, Bookings & Orders', 'consultations'],
+            ['content.manage', 'Publish Blogs & Astromall Items', 'content'],
+            ['support.manage', 'Answer Questions, Tickets & Broadcasts', 'support'],
+            ['roles.manage', 'Create Roles & Assign Permissions', 'roles'],
+        ];
+
+        $permModels = [];
+        foreach ($permDefinitions as [$slug, $name, $group]) {
+            $permModels[$slug] = Permission::updateOrCreate(
+                ['slug' => $slug],
+                ['name' => $name, 'group' => $group]
+            );
+        }
+
+        $roleDefinitions = [
+            'super_admin' => [
+                'name' => 'Super Admin',
+                'description' => 'Unrestricted platform access across KYC, finance, users, content & RBAC.',
+                'perms' => array_keys($permModels),
+            ],
+            'admin' => [
+                'name' => 'Operations Admin',
+                'description' => 'Full platform operations without role-hierarchy editing.',
+                'perms' => [
+                    'admin.dashboard.view',
+                    'astrologers.kyc.review',
+                    'astrologers.manage',
+                    'payouts.manage',
+                    'users.manage',
+                    'consultations.monitor',
+                    'content.manage',
+                    'support.manage',
+                ],
+            ],
+            'kyc_reviewer' => [
+                'name' => 'KYC Reviewer',
+                'description' => 'Verify Acharya onboarding documents, Gov IDs & PAN details.',
+                'perms' => ['admin.dashboard.view', 'astrologers.kyc.review'],
+            ],
+            'finance_manager' => [
+                'name' => 'Finance Manager',
+                'description' => 'Settle bank payouts, edit commissions & adjust customer wallets.',
+                'perms' => ['admin.dashboard.view', 'payouts.manage', 'astrologers.manage', 'users.manage'],
+            ],
+            'support_agent' => [
+                'name' => 'Support & Content Desk',
+                'description' => 'Resolve tickets, answer Q&A, publish blogs & broadcast notices.',
+                'perms' => ['admin.dashboard.view', 'support.manage', 'content.manage', 'consultations.monitor'],
+            ],
+        ];
+
+        $seededRoles = [];
+        foreach ($roleDefinitions as $slug => $cfg) {
+            $role = Role::updateOrCreate(
+                ['slug' => $slug],
+                ['name' => $cfg['name'], 'description' => $cfg['description'], 'is_system' => true]
+            );
+            $role->permissions()->sync(collect($cfg['perms'])->map(fn ($p) => $permModels[$p]->id)->all());
+            $seededRoles[$slug] = $role;
+        }
+
+        $superAdmin = User::updateOrCreate(
+            ['phone' => '9000000001'],
+            [
+                'role' => 'super_admin',
+                'name' => 'Swami Super Admin',
+                'email' => 'admin@swamiastro.in',
+                'password' => Hash::make('password123'),
+                'gender' => 'Male',
+                'pob' => 'New Delhi, India',
+                'language' => 'en',
+                'wallet_balance' => 0,
+            ]
+        );
+        $superAdmin->rbacRoles()->sync([$seededRoles['super_admin']->id]);
+
+        $kycUser = User::updateOrCreate(
+            ['phone' => '9000000002'],
+            [
+                'role' => 'admin',
+                'name' => 'Rohan KYC Reviewer',
+                'email' => 'kyc@swamiastro.in',
+                'password' => Hash::make('password123'),
+                'gender' => 'Male',
+                'pob' => 'Jaipur, India',
+                'language' => 'en',
+                'wallet_balance' => 0,
+            ]
+        );
+        $kycUser->rbacRoles()->sync([$seededRoles['kyc_reviewer']->id]);
     }
 }

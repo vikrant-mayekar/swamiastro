@@ -767,7 +767,7 @@ class _AstrologerLoginScreenState extends State<AstrologerLoginScreen> {
                                     crossAxisAlignment: CrossAxisAlignment.start,
                                     children: [
                                       const Text(
-                                        'Verified Seeded Acharya (For Testing)',
+                                        'Seeded Partner & Admin Accounts (Testing)',
                                         style: TextStyle(
                                           fontWeight: FontWeight.w700,
                                           fontSize: 13,
@@ -776,31 +776,64 @@ class _AstrologerLoginScreenState extends State<AstrologerLoginScreen> {
                                       ),
                                       const SizedBox(height: 4),
                                       const Text(
-                                        'Acharya Meera Sharma • +91 9876540001 • password123',
+                                        'Acharya Meera (+91 9876540001) • Super Admin (+91 9000000001) • KYC Desk (+91 9000000002) • Pass: password123',
                                         style: TextStyle(
                                           color: AppColors.textSecondary,
-                                          fontSize: 12,
+                                          fontSize: 11.5,
                                         ),
                                       ),
-                                      const SizedBox(height: 6),
-                                      Align(
-                                        alignment: Alignment.centerLeft,
-                                        child: TextButton(
-                                          onPressed: state.loading
-                                              ? null
-                                              : () {
-                                                  _phoneCtrl.text = '9876540001';
-                                                  _passwordCtrl.text = 'password123';
-                                                  _submitPasswordLogin();
-                                                },
-                                          child: const Text(
-                                            'Sign In as Acharya Meera Sharma →',
-                                            style: TextStyle(
-                                              color: AppColors.primaryOrange,
-                                              fontWeight: FontWeight.w700,
+                                      const SizedBox(height: 8),
+                                      Wrap(
+                                        spacing: 8,
+                                        runSpacing: 6,
+                                        children: [
+                                          TextButton(
+                                            onPressed: state.loading
+                                                ? null
+                                                : () {
+                                                    _phoneCtrl.text = '9876540001';
+                                                    _passwordCtrl.text = 'password123';
+                                                    _submitPasswordLogin();
+                                                  },
+                                            child: const Text(
+                                              'Sign In as Acharya Meera Sharma →',
+                                              style: TextStyle(
+                                                color: AppColors.primaryOrange,
+                                                fontWeight: FontWeight.w700,
+                                              ),
                                             ),
                                           ),
-                                        ),
+                                          OutlinedButton(
+                                            onPressed: state.loading
+                                                ? null
+                                                : () {
+                                                    _phoneCtrl.text = '9000000001';
+                                                    _passwordCtrl.text = 'password123';
+                                                    _submitPasswordLogin();
+                                                  },
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: AppColors.deepOrange,
+                                              side: const BorderSide(color: AppColors.primaryOrange),
+                                            ),
+                                            child: const Text(
+                                              'Sign In as Super Admin',
+                                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                                            ),
+                                          ),
+                                          OutlinedButton(
+                                            onPressed: state.loading
+                                                ? null
+                                                : () {
+                                                    _phoneCtrl.text = '9000000002';
+                                                    _passwordCtrl.text = 'password123';
+                                                    _submitPasswordLogin();
+                                                  },
+                                            child: const Text(
+                                              'KYC Reviewer',
+                                              style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                                            ),
+                                          ),
+                                        ],
                                       ),
                                     ],
                                   ),

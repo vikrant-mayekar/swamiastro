@@ -498,3 +498,152 @@ class CustomerDirectoryEntry {
         history: List<Map<String, dynamic>>.from(j['history'] ?? const []),
       );
 }
+
+class PermissionDef {
+  final int id;
+  final String slug;
+  final String name;
+  final String group;
+
+  const PermissionDef({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.group,
+  });
+
+  factory PermissionDef.fromJson(Map<String, dynamic> j) => PermissionDef(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        slug: (j['slug'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        group: (j['group'] ?? 'general').toString(),
+      );
+}
+
+class RoleDef {
+  final int id;
+  final String slug;
+  final String name;
+  final String description;
+  final bool isSystem;
+  final int usersCount;
+  final List<PermissionDef> permissions;
+
+  const RoleDef({
+    required this.id,
+    required this.slug,
+    required this.name,
+    required this.description,
+    required this.isSystem,
+    required this.usersCount,
+    required this.permissions,
+  });
+
+  factory RoleDef.fromJson(Map<String, dynamic> j) => RoleDef(
+        id: (j['id'] as num?)?.toInt() ?? 0,
+        slug: (j['slug'] ?? '').toString(),
+        name: (j['name'] ?? '').toString(),
+        description: (j['description'] ?? '').toString(),
+        isSystem: j['is_system'] == true || j['is_system'] == 1,
+        usersCount: (j['users_count'] as num?)?.toInt() ?? 0,
+        permissions: (j['permissions'] as List<dynamic>? ?? const [])
+            .whereType<Map<String, dynamic>>()
+            .map(PermissionDef.fromJson)
+            .toList(),
+      );
+}
+
+class AdminOverview {
+  final int totalUsers;
+  final int totalAstrologers;
+  final int approvedAstrologers;
+  final int pendingKyc;
+  final int onlineAstrologers;
+  final int liveConsultations;
+  final int completedConsultations;
+  final int grossRevenue;
+  final int platformCommissionRevenue;
+  final int pendingPayoutCount;
+  final int pendingPayoutAmount;
+  final int openTickets;
+  final int unansweredQuestions;
+  final int mallOrdersCount;
+
+  const AdminOverview({
+    this.totalUsers = 0,
+    this.totalAstrologers = 0,
+    this.approvedAstrologers = 0,
+    this.pendingKyc = 0,
+    this.onlineAstrologers = 0,
+    this.liveConsultations = 0,
+    this.completedConsultations = 0,
+    this.grossRevenue = 0,
+    this.platformCommissionRevenue = 0,
+    this.pendingPayoutCount = 0,
+    this.pendingPayoutAmount = 0,
+    this.openTickets = 0,
+    this.unansweredQuestions = 0,
+    this.mallOrdersCount = 0,
+  });
+
+  factory AdminOverview.fromJson(Map<String, dynamic> j) => AdminOverview(
+        totalUsers: (j['total_users'] as num?)?.toInt() ?? 0,
+        totalAstrologers: (j['total_astrologers'] as num?)?.toInt() ?? 0,
+        approvedAstrologers: (j['approved_astrologers'] as num?)?.toInt() ?? 0,
+        pendingKyc: (j['pending_kyc'] as num?)?.toInt() ?? 0,
+        onlineAstrologers: (j['online_astrologers'] as num?)?.toInt() ?? 0,
+        liveConsultations: (j['live_consultations'] as num?)?.toInt() ?? 0,
+        completedConsultations: (j['completed_consultations'] as num?)?.toInt() ?? 0,
+        grossRevenue: (j['gross_revenue'] as num?)?.toInt() ?? 0,
+        platformCommissionRevenue: (j['platform_commission_revenue'] as num?)?.toInt() ?? 0,
+        pendingPayoutCount: (j['pending_payout_count'] as num?)?.toInt() ?? 0,
+        pendingPayoutAmount: (j['pending_payout_amount'] as num?)?.toInt() ?? 0,
+        openTickets: (j['open_tickets'] as num?)?.toInt() ?? 0,
+        unansweredQuestions: (j['unanswered_questions'] as num?)?.toInt() ?? 0,
+        mallOrdersCount: (j['mall_orders_count'] as num?)?.toInt() ?? 0,
+      );
+}
+
+class AdminUserEntry {
+  final int id;
+  final String name;
+  final String phone;
+  final String email;
+  final String role;
+  final int walletBalance;
+  final bool isSuspended;
+  final List<String> rbacRoleSlugs;
+  final List<String> rbacRoleNames;
+  final List<String> effectivePermissions;
+
+  const AdminUserEntry({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.email,
+    required this.role,
+    required this.walletBalance,
+    required this.isSuspended,
+    required this.rbacRoleSlugs,
+    required this.rbacRoleNames,
+    required this.effectivePermissions,
+  });
+
+  factory AdminUserEntry.fromJson(Map<String, dynamic> j) {
+    final rList = (j['rbac_roles'] as List<dynamic>? ?? const [])
+        .whereType<Map<String, dynamic>>()
+        .toList();
+    return AdminUserEntry(
+      id: (j['id'] as num?)?.toInt() ?? 0,
+      name: (j['name'] ?? '').toString(),
+      phone: (j['phone'] ?? '').toString(),
+      email: (j['email'] ?? '').toString(),
+      role: (j['role'] ?? 'customer').toString(),
+      walletBalance: (j['wallet_balance'] as num?)?.toInt() ?? 0,
+      isSuspended: j['is_suspended'] == true || j['is_suspended'] == 1,
+      rbacRoleSlugs: rList.map((r) => (r['slug'] ?? '').toString()).toList(),
+      rbacRoleNames: rList.map((r) => (r['name'] ?? '').toString()).toList(),
+      effectivePermissions: List<String>.from(j['effective_permissions'] ?? const []),
+    );
+  }
+}

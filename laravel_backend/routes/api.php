@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Api\AccountController;
+use App\Http\Controllers\Api\AdminPortalController;
 use App\Http\Controllers\Api\AstroController;
 use App\Http\Controllers\Api\AstrologerAuthController;
 use App\Http\Controllers\Api\AstrologerPortalController;
@@ -83,6 +84,33 @@ Route::prefix('v1')->group(function () {
         Route::post('/astrologer/payouts', [AstrologerPortalController::class, 'requestPayout']);
         Route::get('/astrologer/analytics', [AstrologerPortalController::class, 'analytics']);
         Route::put('/astrologer/profile', [AstrologerPortalController::class, 'updateProfile']);
+
+        // Admin Control Center & RBAC Routes (Permission-Enforced)
+        Route::get('/admin/overview', [AdminPortalController::class, 'overview']);
+        Route::get('/admin/astrologers', [AdminPortalController::class, 'astrologers']);
+        Route::post('/admin/astrologers/{id}/verify', [AdminPortalController::class, 'verifyAstrologer']);
+        Route::put('/admin/astrologers/{id}/settings', [AdminPortalController::class, 'updateAstrologerSettings']);
+        Route::get('/admin/payouts', [AdminPortalController::class, 'payouts']);
+        Route::post('/admin/payouts/{id}/process', [AdminPortalController::class, 'processPayout']);
+        Route::get('/admin/users', [AdminPortalController::class, 'users']);
+        Route::post('/admin/users/{id}/wallet', [AdminPortalController::class, 'adjustUserWallet']);
+        Route::post('/admin/users/{id}/suspend', [AdminPortalController::class, 'toggleUserSuspend']);
+        Route::get('/admin/consultations', [AdminPortalController::class, 'consultations']);
+        Route::post('/admin/consultations/{id}/force-end', [AdminPortalController::class, 'forceEndConsultation']);
+        Route::get('/admin/content', [AdminPortalController::class, 'content']);
+        Route::post('/admin/blogs', [AdminPortalController::class, 'storeBlog']);
+        Route::delete('/admin/blogs/{id}', [AdminPortalController::class, 'deleteBlog']);
+        Route::post('/admin/astromall', [AdminPortalController::class, 'storeMallItem']);
+        Route::delete('/admin/astromall/{id}', [AdminPortalController::class, 'deleteMallItem']);
+        Route::get('/admin/support', [AdminPortalController::class, 'support']);
+        Route::post('/admin/questions/{id}/answer', [AdminPortalController::class, 'answerQuestion']);
+        Route::post('/admin/tickets/{id}/status', [AdminPortalController::class, 'updateTicketStatus']);
+        Route::post('/admin/notifications/broadcast', [AdminPortalController::class, 'broadcastNotification']);
+        Route::get('/admin/roles', [AdminPortalController::class, 'rolesIndex']);
+        Route::post('/admin/roles', [AdminPortalController::class, 'storeRole']);
+        Route::put('/admin/roles/{id}', [AdminPortalController::class, 'updateRole']);
+        Route::delete('/admin/roles/{id}', [AdminPortalController::class, 'deleteRole']);
+        Route::post('/admin/users/{id}/roles', [AdminPortalController::class, 'assignUserRoles']);
 
         Route::get('/bookings', [ConsultationController::class, 'bookings']);
         Route::post('/bookings', [ConsultationController::class, 'createBooking']);
